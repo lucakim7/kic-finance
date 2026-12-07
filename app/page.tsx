@@ -14,6 +14,13 @@ export default function Home() {
     if (!loading && !user) router.push('/login')
   }, [loading, user, router])
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      router.push('/login')
+    }, 5000)
+    return () => clearTimeout(timer)
+  }, [router])
+
   if (loading || !user || !profile) {
     return (
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0f1117' }}>
