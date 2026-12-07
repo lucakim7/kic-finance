@@ -194,7 +194,7 @@ export default function AdminTab({ profile, onRollback }: Props) {
               {logs.map(log => (
                 <tr key={log.id}>
                   <td style={s.td}>{log.id}</td>
-                  <td style={s.td} style2={{ whiteSpace: 'nowrap' }}>{new Date(log.created_at).toLocaleString('ko-KR')}</td>
+                  <td style={{...s.td, whiteSpace: 'nowrap'}}>{new Date(log.created_at).toLocaleString('ko-KR')}</td>
                   <td style={s.td}>{log.username}</td>
                   <td style={s.td}>
                     <span style={{
