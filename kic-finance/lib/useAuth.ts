@@ -13,7 +13,8 @@ export function useAuth() {
       setUser(session?.user ?? null)
       if (session?.user) fetchProfile(session.user.id)
       else setLoading(false)
-    })
+    }).catch(() => setLoading(false))
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null)
       if (session?.user) fetchProfile(session.user.id)
@@ -25,9 +26,7 @@ export function useAuth() {
   async function fetchProfile(userId: string) {
     try {
       const { data } = await supabase.from('kic_profiles').select('*').eq('id', userId).single()
-      setProfile(data)
-    } catch {
-      setProfile(null)
+      setProfile(data ?? null)
     } finally {
       setLoading(false)
     }

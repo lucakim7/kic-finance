@@ -24,7 +24,7 @@ export default function LoginPage() {
       if (user) {
         await supabase.from('kic_profiles').update({ last_login: new Date().toISOString() }).eq('id', user.id)
       }
-      router.push('/')
+      router.push('/dashboard')
     }
   }
 
