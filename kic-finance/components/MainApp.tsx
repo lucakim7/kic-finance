@@ -66,6 +66,7 @@ export default function MainApp({ profile, financeData, onSave, onRollback, onRe
   const [activeTab, setActiveTab] = useState('dashboard')
   const [saving, setSaving] = useState(false)
   const [saveMsg, setSaveMsg] = useState('')
+  const [selMonth, setSelMonth] = useState(new Date().getMonth())
   const prevData = useRef<any>(null)
 
   const canEdit = profile.role === 'admin' || profile.role === 'editor'
@@ -355,7 +356,6 @@ export default function MainApp({ profile, financeData, onSave, onRollback, onRe
 
   // ─── 실적 탭 ──────────────────────────────────────────────────────────────
   function renderActual() {
-    const [selMonth, setSelMonth] = useState(new Date().getMonth())
     function change(cat: string, val: string) {
       update('실적', s => {
         const actual = {
