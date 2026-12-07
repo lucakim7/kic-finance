@@ -32,8 +32,7 @@ export default function LoginPage() {
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#0f1117' }}>
       <div style={{ background: '#1a1d2e', border: '1px solid #2d3148', borderRadius: 12, padding: '40px 36px', width: 360 }}>
         <div style={{ textAlign: 'center', marginBottom: 32 }}>
-          <div style={{ fontSize: 28, fontWeight: 800, color: '#7c6fcd', marginBottom: 6 }}>루카</div>
-          <div style={{ fontSize: 14, color: '#64748b' }}>KIC 법인 재무관리 시스템</div>
+          <div style={{ fontSize: 20, fontWeight: 700, color: '#7c6fcd', marginBottom: 6 }}>KIC 법인 재무관리 시스템</div>
         </div>
         <form onSubmit={handleLogin}>
           <div style={{ marginBottom: 16 }}>
