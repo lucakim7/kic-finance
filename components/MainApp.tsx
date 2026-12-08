@@ -1,56 +1,33 @@
 'use client'
-import { useState, useEffect, useRef } from 'react'
+import { useState } from 'react'
 import { Profile } from '@/lib/supabase'
 import AdminTab from './AdminTab'
 
-// ─── 상수 ────────────────────────────────────────────────────────────────────
-const THIS_YEAR = new Date().getFullYear()
-const MONTHS = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월']
-
-const CATEGORIES: Record<string, string[]> = {
-  '프로그램수익': ['등록비','수강료','캠프비','프로그램수입'],
-  '컨설팅수익': ['컨설팅','상담비','자문료'],
-  '기타수익': ['기타수입','잡수익'],
-  '인건비': ['급여','인건비','4대보험','퇴직금','강사료'],
-  '임차료': ['임차료','월세','임대료'],
-  '마케팅비': ['광고','마케팅','홍보'],
-  '운영비': ['운영비','소모품','수도광열비','통신비'],
-  '기타지출': ['기타','잡비'],
+// ─── 타입 ──────────────────────────────────────────────────────────────────────
+interface MonthData {
+  type: 'actual' | 'forecast'
+  income: number; ann: number; dep: number; short: number; other: number
+  total_exp: number; salary: number; tax: number; promo: number; teacher: number
+  office: number; dorm: number; tuition: number; dormfee: number; meals: number
+  event: number; bus: number; card: number; car: number; misc: number
+  refund: number; advance: number; bal: number
 }
-
-const INCOME_CATS = ['프로그램수익','컨설팅수익','기타수익']
-const EXPENSE_CATS = ['인건비','임차료','마케팅비','운영비','기타지출']
-
-function fmt(n: number | null | undefined) {
-  if (n == null || isNaN(n as number)) return '-'
-  if (n === 0) return '-'
-  return (n as number).toLocaleString()
-}
-
-function cls(n: number) {
-  return n > 0 ? '#4ade80' : n < 0 ? '#f87171' : '#94a3b8'
-}
-
-// ─── 기본 데이터 구조 ─────────────────────────────────────────────────────────
-function defaultState() {
-  return {
-    year: THIS_YEAR,
-    fixedCosts: [] as any[],
-    realestate: [] as any[],
-    plan: {} as Record<string, Record<string, number>>,
-    actual: {} as Record<string, Record<string, any>>,
-    transactions: [] as any[],
-    extraRevenue: [] as any[],
+interface FinanceData {
+  settings: {
+    start_balance: number
+    settled_months: number[]
+    students: { g1_mar:number; g1_sep:number; g2_mar:number; g2_sep:number; g3_mar:number; g3_sep:number }
+    costs: { salary:number; dorm:number; bus:number; car:number; tax:number; teacher:number; office:number; meals:number; misc:number }
+    tuition: { regular:number; new_half:number; annual_fee:number; half_fee:number; deposit:number }
+    income_rows: {id:string; label:string}[]
+    expense_rows: {id:string; label:string}[]
+    properties: {name:string; type:string; deposit:number; monthly_rent:number}[]
+    view_year: number
   }
+  actual: Record<string, Record<string, MonthData>>
+  forecast: Record<string, Record<string, MonthData>>
 }
 
-function mergeState(saved: any) {
-  const def = defaultState()
-  if (!saved) return def
-  return { ...def, ...saved }
-}
-
-// ─── Props ────────────────────────────────────────────────────────────────────
 interface Props {
   profile: Profile
   financeData: any
@@ -60,363 +37,373 @@ interface Props {
   onLogout: () => void
 }
 
+// ─── 헬퍼 ──────────────────────────────────────────────────────────────────────
+const MONTHS = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월']
+
+function fmt(n: number | null | undefined) {
+  if (n == null || isNaN(n as number) || n === 0) return '-'
+  return (n as number).toLocaleString()
+}
+function fmtM(n: number) { return n === 0 ? '-' : (n / 1000000).toFixed(1) + 'M' }
+function cls(n: number) { return n > 0 ? '#4ade80' : n < 0 ? '#f87171' : '#94a3b8' }
+
 // ─── 메인 컴포넌트 ─────────────────────────────────────────────────────────────
 export default function MainApp({ profile, financeData, onSave, onRollback, onReload, onLogout }: Props) {
-  const [S, setS] = useState(() => mergeState(financeData))
+  const D: FinanceData | null = financeData
   const [activeTab, setActiveTab] = useState('dashboard')
+  const [viewYear, setViewYear] = useState(() => financeData?.settings?.view_year || new Date().getFullYear())
   const [saving, setSaving] = useState(false)
   const [saveMsg, setSaveMsg] = useState('')
-  const prevData = useRef<any>(null)
 
   const canEdit = profile.role === 'admin' || profile.role === 'editor'
 
-  useEffect(() => {
-    if (financeData) setS(mergeState(financeData))
-  }, [financeData])
+  // 해당 연도 월별 데이터 (actual + forecast 합쳐서)
+  function getYearMonths(year: number): (MonthData | null)[] {
+    const yr = String(year)
+    return MONTHS.map((_, i) => {
+      const m = String(i + 1)
+      return D?.actual?.[yr]?.[m] || D?.forecast?.[yr]?.[m] || null
+    })
+  }
 
-  async function saveData(newS: any, section: string) {
+  async function saveData(newData: any, section: string) {
     if (!canEdit) return
     setSaving(true)
-    const ok = await onSave(newS, section, prevData.current || S)
-    if (ok) setSaveMsg('저장됨')
-    else setSaveMsg('저장 실패')
+    const ok = await onSave(newData, section, D)
+    setSaveMsg(ok ? '저장됨' : '저장 실패')
     setTimeout(() => setSaveMsg(''), 2000)
     setSaving(false)
   }
 
-  function update(section: string, updater: (s: any) => any) {
-    prevData.current = { ...S }
-    setS((prev: any) => {
-      const next = updater({ ...prev })
-      saveData(next, section)
-      return next
-    })
-  }
-
-  // ─── 계산 ─────────────────────────────────────────────────────────────────
-  function calcAnnualPlan() {
-    let inc = 0, exp = 0
-    INCOME_CATS.forEach(c => MONTHS.forEach((_, i) => { inc += S.plan[c]?.[i] || 0 }))
-    EXPENSE_CATS.forEach(c => MONTHS.forEach((_, i) => { exp += S.plan[c]?.[i] || 0 }))
-    const fixed = S.fixedCosts.reduce((a: number, f: any) => a + (f.monthly || 0) * 12, 0)
-    return { inc, exp: exp + fixed, net: inc - exp - fixed }
-  }
-
-  function calcDeposit() {
-    return S.realestate.reduce((a: number, r: any) => a + (r.deposit || 0), 0)
-  }
-
-  function calcActualMonth(m: number) {
-    let inc = 0, exp = 0
-    INCOME_CATS.forEach(c => { inc += S.actual[c]?.[m]?.value || 0 })
-    EXPENSE_CATS.forEach(c => { exp += S.actual[c]?.[m]?.value || 0 })
-    const fixed = S.fixedCosts.reduce((a: number, f: any) => a + (f.monthly || 0), 0)
-    return { inc, exp: exp + fixed, net: inc - exp - fixed }
-  }
-
   // ─── 스타일 ───────────────────────────────────────────────────────────────
-  const style = {
+  const s = {
     app: { minHeight: '100vh', background: '#0f1117', color: '#e2e8f0' },
-    header: { background: '#12142a', borderBottom: '1px solid #2d3148', padding: '0 24px', display: 'flex', alignItems: 'center', height: 52 },
-    logo: { fontSize: 20, fontWeight: 800, color: '#7c6fcd', marginRight: 24 },
-    nav: { display: 'flex', gap: 4, flex: 1 },
+    header: { background: '#12142a', borderBottom: '1px solid #2d3148', padding: '0 24px', display: 'flex', alignItems: 'center', height: 52 } as React.CSSProperties,
+    logo: { fontSize: 18, fontWeight: 800, color: '#7c6fcd', marginRight: 24 } as React.CSSProperties,
+    nav: { display: 'flex', gap: 4, flex: 1 } as React.CSSProperties,
     navBtn: (active: boolean): React.CSSProperties => ({
-      padding: '6px 14px', borderRadius: 7, border: 'none', fontSize: 13, fontWeight: 600,
-      background: active ? '#7c6fcd22' : 'transparent', color: active ? '#7c6fcd' : '#64748b', cursor: 'pointer'
+      padding: '6px 14px', borderRadius: 7, border: 'none', fontSize: 13, fontWeight: 600, cursor: 'pointer',
+      background: active ? '#7c6fcd22' : 'transparent', color: active ? '#7c6fcd' : '#64748b'
     }),
-    userInfo: { display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 },
-    roleTag: (role: string): React.CSSProperties => ({
-      padding: '2px 8px', borderRadius: 4, fontSize: 11, fontWeight: 600,
-      background: role === 'admin' ? '#7c6fcd33' : role === 'editor' ? '#3b82f633' : '#64748b33',
-      color: role === 'admin' ? '#7c6fcd' : role === 'editor' ? '#3b82f6' : '#64748b'
-    }),
-    logoutBtn: { background: 'none', border: '1px solid #2d3148', borderRadius: 6, padding: '4px 10px', color: '#64748b', fontSize: 12, cursor: 'pointer' } as React.CSSProperties,
-    content: { padding: 24 },
+    content: { padding: 24 } as React.CSSProperties,
     card: { background: '#1a1d2e', border: '1px solid #2d3148', borderRadius: 10, padding: 20, marginBottom: 20 } as React.CSSProperties,
     h3: { fontSize: 15, fontWeight: 700, color: '#e2e8f0', marginBottom: 16 } as React.CSSProperties,
-    sumGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14, marginBottom: 24 },
-    sumCard: { background: '#1a1d2e', border: '1px solid #2d3148', borderRadius: 9, padding: '12px 14px' } as React.CSSProperties,
-    table: { width: '100%', borderCollapse: 'collapse' as const, fontSize: 13 },
-    th: { background: '#12142a', color: '#64748b', padding: '10px 12px', textAlign: 'left' as const, fontWeight: 600 },
-    td: { padding: '9px 12px', borderBottom: '1px solid #1e2235', color: '#cbd5e1' },
-    input: { background: '#0f1117', border: '1px solid #2d3148', borderRadius: 6, padding: '7px 10px', color: '#e2e8f0', fontSize: 13, width: '100%' } as React.CSSProperties,
-    addBtn: { background: '#7c6fcd', color: '#fff', border: 'none', borderRadius: 7, padding: '8px 16px', fontSize: 13, fontWeight: 600, cursor: 'pointer' } as React.CSSProperties,
-    delBtn: { background: 'none', border: 'none', color: '#ef4444', fontSize: 16, cursor: 'pointer', padding: '0 4px' } as React.CSSProperties,
+    table: { width: '100%', borderCollapse: 'collapse' as const, fontSize: 12 },
+    th: { background: '#12142a', color: '#64748b', padding: '8px 10px', textAlign: 'left' as const, fontWeight: 600, whiteSpace: 'nowrap' as const },
+    thR: { background: '#12142a', color: '#64748b', padding: '8px 10px', textAlign: 'right' as const, fontWeight: 600, whiteSpace: 'nowrap' as const },
+    td: { padding: '7px 10px', borderBottom: '1px solid #1e2235', color: '#cbd5e1', whiteSpace: 'nowrap' as const },
+    tdR: { padding: '7px 10px', borderBottom: '1px solid #1e2235', color: '#cbd5e1', textAlign: 'right' as const, whiteSpace: 'nowrap' as const },
+    sumGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginBottom: 20 } as React.CSSProperties,
+    sumCard: { background: '#1a1d2e', border: '1px solid #2d3148', borderRadius: 9, padding: '12px 16px' } as React.CSSProperties,
+    logoutBtn: { background: 'none', border: '1px solid #2d3148', borderRadius: 6, padding: '4px 10px', color: '#64748b', fontSize: 12, cursor: 'pointer' } as React.CSSProperties,
+    roleTag: (role: string): React.CSSProperties => ({
+      padding: '2px 8px', borderRadius: 4, fontSize: 11, fontWeight: 600,
+      background: role === 'admin' ? '#7c6fcd33' : '#3b82f633',
+      color: role === 'admin' ? '#7c6fcd' : '#3b82f6'
+    }),
+    yearBtn: (active: boolean): React.CSSProperties => ({
+      padding: '4px 12px', borderRadius: 6, border: '1px solid #2d3148', fontSize: 13, fontWeight: 600, cursor: 'pointer',
+      background: active ? '#7c6fcd' : 'transparent', color: active ? '#fff' : '#64748b'
+    }),
+    badge: (type: string): React.CSSProperties => ({
+      display: 'inline-block', padding: '1px 6px', borderRadius: 4, fontSize: 10, fontWeight: 600,
+      background: type === 'actual' ? '#16a34a33' : '#7c6fcd33',
+      color: type === 'actual' ? '#4ade80' : '#a78bfa'
+    }),
   }
-
-  const ann = calcAnnualPlan()
-  const dep = calcDeposit()
 
   // ─── 대시보드 탭 ──────────────────────────────────────────────────────────
   function renderDashboard() {
+    if (!D) return <div style={{ color: '#64748b', padding: 40, textAlign: 'center' }}>데이터를 불러오는 중...</div>
+
+    const months = getYearMonths(viewYear)
+    const totalIncome = months.reduce((a, m) => a + (m?.income || 0), 0)
+    const totalExp = months.reduce((a, m) => a + (m?.total_exp || 0), 0)
+    const lastBal = months.filter(Boolean).at(-1)?.bal || 0
+    const startBal = D.settings.start_balance
+
+    const incRows = D.settings.income_rows || []
+    const expRows = D.settings.expense_rows || []
+
+    const availableYears = [...new Set([
+      ...Object.keys(D.actual || {}),
+      ...Object.keys(D.forecast || {})
+    ])].map(Number).sort()
+
     return (
       <div>
-        <div style={style.sumGrid}>
+        {/* 연도 선택 */}
+        <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
+          {availableYears.map(y => (
+            <button key={y} style={s.yearBtn(y === viewYear)} onClick={() => setViewYear(y)}>{y}년</button>
+          ))}
+        </div>
+
+        {/* 요약 카드 */}
+        <div style={s.sumGrid}>
           {[
-            { label: '연간 총 매출', value: ann.inc, color: '#4ade80' },
-            { label: '연간 총 지출', value: ann.exp, color: '#f87171' },
-            { label: '예상 순이익', value: ann.net, color: cls(ann.net) },
-            { label: '보증금 총액', value: dep, color: '#fbbf24' },
+            { label: '시작 잔고', value: viewYear === new Date().getFullYear() ? startBal : months.filter(Boolean)[0]?.bal ?? 0, color: '#fbbf24' },
+            { label: '총 수입', value: totalIncome, color: '#4ade80' },
+            { label: '총 지출', value: totalExp, color: '#f87171' },
+            { label: '순이익', value: totalIncome - totalExp, color: cls(totalIncome - totalExp) },
+            { label: '기말 잔고', value: lastBal, color: cls(lastBal) },
           ].map(c => (
-            <div key={c.label} style={style.sumCard}>
-              <div style={{ fontSize: 11, color: '#64748b', marginBottom: 5 }}>{c.label}</div>
-              <div style={{ fontSize: 20, fontWeight: 700, color: c.color }}>{fmt(c.value)}원</div>
+            <div key={c.label} style={s.sumCard}>
+              <div style={{ fontSize: 11, color: '#64748b', marginBottom: 4 }}>{c.label}</div>
+              <div style={{ fontSize: 18, fontWeight: 700, color: c.color }}>{fmt(c.value)}원</div>
             </div>
           ))}
         </div>
 
-        <div style={style.card}>
-          <div style={style.h3}>연간 계획 ({S.year}년)</div>
-          <table style={style.table}>
-            <thead>
-              <tr>
-                <th style={style.th}>항목</th>
-                {MONTHS.map(m => <th key={m} style={{ ...style.th, textAlign: 'right' as const }}>{m}</th>)}
-                <th style={{ ...style.th, textAlign: 'right' as const }}>합계</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[...INCOME_CATS, ...EXPENSE_CATS].map(cat => {
-                const total = MONTHS.reduce((a, _, i) => a + (S.plan[cat]?.[i] || 0), 0)
-                return (
-                  <tr key={cat}>
-                    <td style={{ ...style.td, color: INCOME_CATS.includes(cat) ? '#4ade80' : '#f87171', fontWeight: 600 }}>{cat}</td>
-                    {MONTHS.map((_, i) => (
-                      <td key={i} style={{ ...style.td, textAlign: 'right' as const }}>{fmt(S.plan[cat]?.[i])}</td>
-                    ))}
-                    <td style={{ ...style.td, textAlign: 'right' as const, fontWeight: 700 }}>{fmt(total)}</td>
-                  </tr>
-                )
-              })}
-              <tr style={{ background: '#12142a' }}>
-                <td style={{ ...style.td, fontWeight: 700 }}>순이익</td>
-                {MONTHS.map((_, i) => {
-                  const inc = INCOME_CATS.reduce((a, c) => a + (S.plan[c]?.[i] || 0), 0)
-                  const exp = EXPENSE_CATS.reduce((a, c) => a + (S.plan[c]?.[i] || 0), 0)
-                  const fixed = S.fixedCosts.reduce((a: number, f: any) => a + (f.monthly || 0), 0)
-                  const net = inc - exp - fixed
-                  return <td key={i} style={{ ...style.td, textAlign: 'right' as const, color: cls(net) }}>{fmt(net)}</td>
-                })}
-                <td style={{ ...style.td, textAlign: 'right' as const, color: cls(ann.net), fontWeight: 700 }}>{fmt(ann.net)}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    )
-  }
-
-  // ─── 고정비 탭 ────────────────────────────────────────────────────────────
-  function renderFixed() {
-    function add() {
-      update('고정비', s => ({ ...s, fixedCosts: [...s.fixedCosts, { name: '', monthly: 0 }] }))
-    }
-    function del(i: number) {
-      update('고정비', s => ({ ...s, fixedCosts: s.fixedCosts.filter((_: any, j: number) => j !== i) }))
-    }
-    function change(i: number, key: string, val: any) {
-      update('고정비', s => {
-        const arr = [...s.fixedCosts]; arr[i] = { ...arr[i], [key]: key === 'monthly' ? Number(val) : val }
-        return { ...s, fixedCosts: arr }
-      })
-    }
-    return (
-      <div style={style.card}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-          <div style={style.h3}>고정비 관리</div>
-          {canEdit && <button style={style.addBtn} onClick={add}>+ 추가</button>}
-        </div>
-        <table style={style.table}>
-          <thead>
-            <tr>
-              <th style={style.th}>항목명</th>
-              <th style={{ ...style.th, textAlign: 'right' as const }}>월 금액</th>
-              <th style={{ ...style.th, textAlign: 'right' as const }}>연간 합계</th>
-              {canEdit && <th style={style.th}></th>}
-            </tr>
-          </thead>
-          <tbody>
-            {S.fixedCosts.map((f: any, i: number) => (
-              <tr key={i}>
-                <td style={style.td}>
-                  {canEdit ? <input style={style.input} value={f.name} onChange={e => change(i, 'name', e.target.value)} /> : f.name}
-                </td>
-                <td style={{ ...style.td, textAlign: 'right' as const }}>
-                  {canEdit ? <input style={{ ...style.input, textAlign: 'right' as const }} type="number" value={f.monthly || ''} onChange={e => change(i, 'monthly', e.target.value)} /> : fmt(f.monthly)}
-                </td>
-                <td style={{ ...style.td, textAlign: 'right' as const }}>{fmt((f.monthly || 0) * 12)}</td>
-                {canEdit && <td style={style.td}><button style={style.delBtn} onClick={() => del(i)}>✕</button></td>}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    )
-  }
-
-  // ─── 부동산 탭 ────────────────────────────────────────────────────────────
-  function renderRealestate() {
-    function add() {
-      update('부동산', s => ({ ...s, realestate: [...s.realestate, { name: '', deposit: 0, monthly: 0 }] }))
-    }
-    function del(i: number) {
-      update('부동산', s => ({ ...s, realestate: s.realestate.filter((_: any, j: number) => j !== i) }))
-    }
-    function change(i: number, key: string, val: any) {
-      update('부동산', s => {
-        const arr = [...s.realestate]; arr[i] = { ...arr[i], [key]: key === 'name' ? val : Number(val) }
-        return { ...s, realestate: arr }
-      })
-    }
-    return (
-      <div style={style.card}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-          <div style={style.h3}>부동산 현황</div>
-          {canEdit && <button style={style.addBtn} onClick={add}>+ 추가</button>}
-        </div>
-        <table style={style.table}>
-          <thead>
-            <tr>
-              <th style={style.th}>공간명</th>
-              <th style={{ ...style.th, textAlign: 'right' as const }}>보증금</th>
-              <th style={{ ...style.th, textAlign: 'right' as const }}>월세</th>
-              {canEdit && <th style={style.th}></th>}
-            </tr>
-          </thead>
-          <tbody>
-            {S.realestate.map((r: any, i: number) => (
-              <tr key={i}>
-                <td style={style.td}>
-                  {canEdit ? <input style={style.input} value={r.name} onChange={e => change(i, 'name', e.target.value)} /> : r.name}
-                </td>
-                <td style={{ ...style.td, textAlign: 'right' as const }}>
-                  {canEdit ? <input style={{ ...style.input, textAlign: 'right' as const }} type="number" value={r.deposit || ''} onChange={e => change(i, 'deposit', e.target.value)} /> : fmt(r.deposit)}
-                </td>
-                <td style={{ ...style.td, textAlign: 'right' as const }}>
-                  {canEdit ? <input style={{ ...style.input, textAlign: 'right' as const }} type="number" value={r.monthly || ''} onChange={e => change(i, 'monthly', e.target.value)} /> : fmt(r.monthly)}
-                </td>
-                {canEdit && <td style={style.td}><button style={style.delBtn} onClick={() => del(i)}>✕</button></td>}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    )
-  }
-
-  // ─── 계획 탭 ──────────────────────────────────────────────────────────────
-  function renderPlan() {
-    function change(cat: string, monthIdx: number, val: string) {
-      update('연간계획', s => {
-        const plan = { ...s.plan, [cat]: { ...(s.plan[cat] || {}), [monthIdx]: Number(val) || 0 } }
-        return { ...s, plan }
-      })
-    }
-    return (
-      <div style={style.card}>
-        <div style={style.h3}>연간 계획 입력 ({S.year}년)</div>
-        {[{ label: '수익', cats: INCOME_CATS }, { label: '지출', cats: EXPENSE_CATS }].map(group => (
-          <div key={group.label} style={{ marginBottom: 24 }}>
-            <div style={{ fontSize: 13, color: '#64748b', marginBottom: 10 }}>{group.label}</div>
-            <table style={style.table}>
+        {/* 월별 수입/지출/잔고 테이블 */}
+        <div style={s.card}>
+          <div style={s.h3}>{viewYear}년 월별 수입/지출 현황</div>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={s.table}>
               <thead>
                 <tr>
-                  <th style={style.th}>카테고리</th>
-                  {MONTHS.map(m => <th key={m} style={{ ...style.th, textAlign: 'right' as const, fontSize: 11 }}>{m}</th>)}
+                  <th style={s.th}>구분</th>
+                  {MONTHS.map(m => <th key={m} style={s.thR}>{m}</th>)}
+                  <th style={s.thR}>합계</th>
                 </tr>
               </thead>
               <tbody>
-                {group.cats.map(cat => (
-                  <tr key={cat}>
-                    <td style={{ ...style.td, fontWeight: 600 }}>{cat}</td>
-                    {MONTHS.map((_, i) => (
-                      <td key={i} style={{ ...style.td, padding: '4px 6px' }}>
-                        {canEdit ? (
-                          <input
-                            style={{ ...style.input, padding: '5px 6px', fontSize: 12, textAlign: 'right' as const }}
-                            type="number"
-                            value={S.plan[cat]?.[i] || ''}
-                            onChange={e => change(cat, i, e.target.value)}
-                          />
-                        ) : (
-                          <span style={{ display: 'block', textAlign: 'right' as const }}>{fmt(S.plan[cat]?.[i])}</span>
-                        )}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
+                {/* 확정/예측 구분 행 */}
+                <tr>
+                  <td style={{ ...s.td, color: '#64748b', fontSize: 11 }}>구분</td>
+                  {months.map((m, i) => (
+                    <td key={i} style={{ ...s.tdR }}>
+                      {m ? <span style={s.badge(m.type)}>{m.type === 'actual' ? '확정' : '예측'}</span> : '-'}
+                    </td>
+                  ))}
+                  <td style={s.tdR}></td>
+                </tr>
+                {/* 수입 항목 */}
+                {incRows.map(row => {
+                  const total = months.reduce((a, m) => a + ((m as any)?.[row.id] || 0), 0)
+                  return (
+                    <tr key={row.id}>
+                      <td style={{ ...s.td, color: '#4ade80', paddingLeft: 20 }}>{row.label}</td>
+                      {months.map((m, i) => <td key={i} style={s.tdR}>{fmt((m as any)?.[row.id])}</td>)}
+                      <td style={{ ...s.tdR, fontWeight: 700 }}>{fmt(total)}</td>
+                    </tr>
+                  )
+                })}
+                {/* 총수입 */}
+                <tr style={{ background: '#0d1420' }}>
+                  <td style={{ ...s.td, color: '#4ade80', fontWeight: 700 }}>총 수입</td>
+                  {months.map((m, i) => <td key={i} style={{ ...s.tdR, color: '#4ade80', fontWeight: 700 }}>{fmt(m?.income)}</td>)}
+                  <td style={{ ...s.tdR, color: '#4ade80', fontWeight: 700 }}>{fmt(totalIncome)}</td>
+                </tr>
+                {/* 지출 항목 */}
+                {expRows.map(row => {
+                  const total = months.reduce((a, m) => a + ((m as any)?.[row.id] || 0), 0)
+                  return (
+                    <tr key={row.id}>
+                      <td style={{ ...s.td, color: '#f87171', paddingLeft: 20 }}>{row.label}</td>
+                      {months.map((m, i) => <td key={i} style={s.tdR}>{fmt((m as any)?.[row.id])}</td>)}
+                      <td style={{ ...s.tdR, fontWeight: 700 }}>{fmt(total)}</td>
+                    </tr>
+                  )
+                })}
+                {/* 총지출 */}
+                <tr style={{ background: '#0d1420' }}>
+                  <td style={{ ...s.td, color: '#f87171', fontWeight: 700 }}>총 지출</td>
+                  {months.map((m, i) => <td key={i} style={{ ...s.tdR, color: '#f87171', fontWeight: 700 }}>{fmt(m?.total_exp)}</td>)}
+                  <td style={{ ...s.tdR, color: '#f87171', fontWeight: 700 }}>{fmt(totalExp)}</td>
+                </tr>
+                {/* 순이익 */}
+                <tr style={{ background: '#0d1420' }}>
+                  <td style={{ ...s.td, fontWeight: 700 }}>순이익</td>
+                  {months.map((m, i) => {
+                    const net = (m?.income || 0) - (m?.total_exp || 0)
+                    return <td key={i} style={{ ...s.tdR, color: cls(net), fontWeight: 700 }}>{fmt(net)}</td>
+                  })}
+                  <td style={{ ...s.tdR, color: cls(totalIncome - totalExp), fontWeight: 700 }}>{fmt(totalIncome - totalExp)}</td>
+                </tr>
+                {/* 잔고 */}
+                <tr style={{ background: '#12142a' }}>
+                  <td style={{ ...s.td, color: '#fbbf24', fontWeight: 700 }}>잔고</td>
+                  {months.map((m, i) => (
+                    <td key={i} style={{ ...s.tdR, color: cls(m?.bal || 0), fontWeight: 700 }}>{fmt(m?.bal)}</td>
+                  ))}
+                  <td style={{ ...s.tdR, color: cls(lastBal), fontWeight: 700 }}>{fmt(lastBal)}</td>
+                </tr>
               </tbody>
             </table>
           </div>
-        ))}
+        </div>
       </div>
     )
   }
 
-  // ─── 실적 탭 ──────────────────────────────────────────────────────────────
-  function renderActual() {
-    const [selMonth, setSelMonth] = useState(new Date().getMonth())
-    function change(cat: string, val: string) {
-      update('실적', s => {
-        const actual = {
-          ...s.actual,
-          [cat]: { ...(s.actual[cat] || {}), [selMonth]: { value: Number(val) || 0, settled: true } }
-        }
-        return { ...s, actual }
-      })
-    }
-    const { inc, exp, net } = calcActualMonth(selMonth)
+  // ─── 설정 탭 (기준값 조회) ────────────────────────────────────────────────
+  function renderSettings() {
+    if (!D) return null
+    const { settings } = D
     return (
       <div>
-        <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-          {MONTHS.map((m, i) => (
-            <button key={i} style={style.navBtn(i === selMonth)} onClick={() => setSelMonth(i)}>{m}</button>
-          ))}
-        </div>
-        <div style={style.sumGrid}>
-          {[
-            { label: `${MONTHS[selMonth]} 수익`, value: inc, color: '#4ade80' },
-            { label: `${MONTHS[selMonth]} 지출`, value: exp, color: '#f87171' },
-            { label: '순이익', value: net, color: cls(net) },
-          ].map(c => (
-            <div key={c.label} style={style.sumCard}>
-              <div style={{ fontSize: 11, color: '#64748b', marginBottom: 5 }}>{c.label}</div>
-              <div style={{ fontSize: 20, fontWeight: 700, color: c.color }}>{fmt(c.value)}원</div>
-            </div>
-          ))}
-        </div>
-        <div style={style.card}>
-          <div style={style.h3}>실적 입력 — {MONTHS[selMonth]}</div>
-          <table style={style.table}>
+        {/* 학생 현황 */}
+        <div style={s.card}>
+          <div style={s.h3}>학생 현황</div>
+          <table style={s.table}>
             <thead>
               <tr>
-                <th style={style.th}>카테고리</th>
-                <th style={style.th}>계획</th>
-                <th style={style.th}>실적</th>
-                <th style={style.th}>달성률</th>
+                <th style={s.th}>구분</th>
+                <th style={s.thR}>3월 입학</th>
+                <th style={s.thR}>9월 입학</th>
+                <th style={s.thR}>소계</th>
               </tr>
             </thead>
             <tbody>
-              {[...INCOME_CATS, ...EXPENSE_CATS].map(cat => {
-                const plan = S.plan[cat]?.[selMonth] || 0
-                const actual = S.actual[cat]?.[selMonth]?.value || 0
-                const rate = plan > 0 ? Math.round(actual / plan * 100) : 0
+              {[['1학년', settings.students.g1_mar, settings.students.g1_sep],
+                ['2학년', settings.students.g2_mar, settings.students.g2_sep],
+                ['3학년', settings.students.g3_mar, settings.students.g3_sep]].map(([grade, mar, sep]) => (
+                <tr key={grade as string}>
+                  <td style={s.td}>{grade}</td>
+                  <td style={s.tdR}>{mar}명</td>
+                  <td style={s.tdR}>{sep}명</td>
+                  <td style={{ ...s.tdR, fontWeight: 700 }}>{(mar as number) + (sep as number)}명</td>
+                </tr>
+              ))}
+              <tr style={{ background: '#12142a' }}>
+                <td style={{ ...s.td, fontWeight: 700 }}>합계</td>
+                <td style={{ ...s.tdR, fontWeight: 700 }}>
+                  {settings.students.g1_mar + settings.students.g2_mar + settings.students.g3_mar}명
+                </td>
+                <td style={{ ...s.tdR, fontWeight: 700 }}>
+                  {settings.students.g1_sep + settings.students.g2_sep + settings.students.g3_sep}명
+                </td>
+                <td style={{ ...s.tdR, fontWeight: 700 }}>
+                  {Object.values(settings.students).reduce((a, b) => a + b, 0)}명
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        {/* 기준 비용 */}
+        <div style={s.card}>
+          <div style={s.h3}>월별 기준 비용</div>
+          <table style={s.table}>
+            <thead>
+              <tr>
+                <th style={s.th}>항목</th>
+                <th style={s.thR}>월 기준액</th>
+                <th style={s.thR}>연간 환산</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[
+                ['급여', settings.costs.salary],
+                ['기숙사 임대', settings.costs.dorm],
+                ['통학버스', settings.costs.bus],
+                ['법인차량', settings.costs.car],
+                ['세금/보험', settings.costs.tax],
+                ['강사료', settings.costs.teacher],
+                ['사무실 임대', settings.costs.office],
+                ['급식비', settings.costs.meals],
+                ['기타', settings.costs.misc],
+              ].map(([label, val]) => (
+                <tr key={label as string}>
+                  <td style={s.td}>{label}</td>
+                  <td style={s.tdR}>{fmt(val as number)}원</td>
+                  <td style={s.tdR}>{fmt((val as number) * 12)}원</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* 학비 기준 */}
+        <div style={s.card}>
+          <div style={s.h3}>학비 기준</div>
+          <table style={s.table}>
+            <thead>
+              <tr>
+                <th style={s.th}>항목</th>
+                <th style={s.thR}>금액</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[
+                ['재학생 연간 학비(연납)', settings.tuition.annual_fee],
+                ['재학생 연간 학비(반납)', settings.tuition.half_fee],
+                ['신입생 반년치 학비', settings.tuition.new_half],
+                ['월 등록금(기준)', settings.tuition.regular],
+                ['학생 보증금', settings.tuition.deposit],
+              ].map(([label, val]) => (
+                <tr key={label as string}>
+                  <td style={s.td}>{label}</td>
+                  <td style={s.tdR}>{fmt(val as number)}원</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* 시작 잔고 / 확정월 */}
+        <div style={s.card}>
+          <div style={s.h3}>기타 설정</div>
+          <table style={s.table}>
+            <tbody>
+              <tr>
+                <td style={s.td}>시작 잔고 (기초자산)</td>
+                <td style={s.tdR}>{fmt(settings.start_balance)}원</td>
+              </tr>
+              <tr>
+                <td style={s.td}>확정 월 (실적 고정)</td>
+                <td style={s.tdR}>{settings.settled_months.join(', ')}월</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    )
+  }
+
+  // ─── 연도별 요약 탭 ───────────────────────────────────────────────────────
+  function renderYearlySummary() {
+    if (!D) return null
+    const years = [...new Set([
+      ...Object.keys(D.actual || {}),
+      ...Object.keys(D.forecast || {})
+    ])].map(Number).sort()
+
+    return (
+      <div style={s.card}>
+        <div style={s.h3}>연도별 재무 요약</div>
+        <div style={{ overflowX: 'auto' }}>
+          <table style={s.table}>
+            <thead>
+              <tr>
+                <th style={s.th}>연도</th>
+                <th style={s.thR}>총 수입</th>
+                <th style={s.thR}>총 지출</th>
+                <th style={s.thR}>순이익</th>
+                <th style={s.thR}>기말 잔고</th>
+                <th style={s.th}>비고</th>
+              </tr>
+            </thead>
+            <tbody>
+              {years.map(year => {
+                const months = getYearMonths(year).filter(Boolean) as MonthData[]
+                const inc = months.reduce((a, m) => a + m.income, 0)
+                const exp = months.reduce((a, m) => a + m.total_exp, 0)
+                const lastBal = months.at(-1)?.bal || 0
+                const hasActual = months.some(m => m.type === 'actual')
+                const hasForecast = months.some(m => m.type === 'forecast')
                 return (
-                  <tr key={cat}>
-                    <td style={{ ...style.td, fontWeight: 600 }}>{cat}</td>
-                    <td style={style.td}>{fmt(plan)}</td>
-                    <td style={style.td}>
-                      {canEdit ? (
-                        <input
-                          style={{ ...style.input, width: 140 }}
-                          type="number"
-                          value={actual || ''}
-                          onChange={e => change(cat, e.target.value)}
-                        />
-                      ) : fmt(actual)}
-                    </td>
-                    <td style={{ ...style.td, color: rate >= 100 ? '#4ade80' : rate >= 70 ? '#fbbf24' : '#f87171' }}>
-                      {plan > 0 ? `${rate}%` : '-'}
+                  <tr key={year}>
+                    <td style={{ ...s.td, fontWeight: 700 }}>{year}년</td>
+                    <td style={{ ...s.tdR, color: '#4ade80' }}>{fmt(inc)}</td>
+                    <td style={{ ...s.tdR, color: '#f87171' }}>{fmt(exp)}</td>
+                    <td style={{ ...s.tdR, color: cls(inc - exp), fontWeight: 700 }}>{fmt(inc - exp)}</td>
+                    <td style={{ ...s.tdR, color: cls(lastBal), fontWeight: 700 }}>{fmt(lastBal)}</td>
+                    <td style={s.td}>
+                      {hasActual && <span style={s.badge('actual')}>확정</span>}
+                      {' '}
+                      {hasForecast && <span style={s.badge('forecast')}>예측</span>}
                     </td>
                   </tr>
                 )
@@ -428,62 +415,41 @@ export default function MainApp({ profile, financeData, onSave, onRollback, onRe
     )
   }
 
-  // ─── 엑셀 다운로드 ────────────────────────────────────────────────────────
-  async function downloadExcel() {
-    const XLSX = (await import('xlsx')).default
-    const wb = XLSX.utils.book_new()
-    // 대시보드 시트
-    const dashRows = [
-      ['항목', ...MONTHS, '합계'],
-      ...([...INCOME_CATS, ...EXPENSE_CATS].map(cat => {
-        const vals = MONTHS.map((_, i) => S.plan[cat]?.[i] || 0)
-        return [cat, ...vals, vals.reduce((a, v) => a + v, 0)]
-      }))
-    ]
-    const ws = XLSX.utils.aoa_to_sheet(dashRows)
-    XLSX.utils.book_append_sheet(wb, ws, '연간계획')
-    XLSX.writeFile(wb, `KIC_재무_${S.year}.xlsx`)
-  }
-
-  // ─── 렌더 ─────────────────────────────────────────────────────────────────
   const tabs = [
-    { id: 'dashboard', label: '📊 대시보드' },
-    { id: 'plan', label: '📋 연간계획' },
-    { id: 'actual', label: '📈 실적' },
-    { id: 'fixed', label: '🔒 고정비' },
-    { id: 'realestate', label: '🏢 부동산' },
-    ...(profile.role === 'admin' ? [{ id: 'admin', label: '⚙️ 관리' }] : []),
+    { id: 'dashboard', label: '📊 월별 현황' },
+    { id: 'yearly', label: '📅 연도 요약' },
+    { id: 'settings', label: '⚙️ 기준 설정' },
+    ...(profile.role === 'admin' ? [{ id: 'admin', label: '🔧 관리자' }] : []),
   ]
 
-  const roleLabel: Record<string, string> = { admin: '관리자', editor: '편집자', viewer: '뷰어' }
-
   return (
-    <div style={style.app}>
-      <div style={style.header}>
-        <div style={style.logo}>루카</div>
-        <nav style={style.nav}>
+    <div style={s.app}>
+      {/* 헤더 */}
+      <div style={s.header}>
+        <div style={s.logo}>KIC 재무관리</div>
+        <div style={s.nav}>
           {tabs.map(t => (
-            <button key={t.id} style={style.navBtn(activeTab === t.id)} onClick={() => setActiveTab(t.id)}>
+            <button key={t.id} style={s.navBtn(activeTab === t.id)} onClick={() => setActiveTab(t.id)}>
               {t.label}
             </button>
           ))}
-        </nav>
-        <div style={style.userInfo}>
-          {saveMsg && <span style={{ color: '#4ade80', fontSize: 12 }}>{saveMsg}</span>}
-          <button style={{ ...style.addBtn, fontSize: 12, padding: '5px 12px' }} onClick={downloadExcel}>엑셀 다운로드</button>
-          <span style={style.roleTag(profile.role)}>{roleLabel[profile.role]}</span>
-          <span style={{ color: '#64748b', fontSize: 12 }}>{profile.username}</span>
-          <button style={style.logoutBtn} onClick={onLogout}>로그아웃</button>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
+          {saveMsg && <span style={{ color: saveMsg.includes('실패') ? '#f87171' : '#4ade80', fontSize: 12 }}>{saveMsg}</span>}
+          <span style={{ color: '#94a3b8' }}>{profile.username}</span>
+          <span style={s.roleTag(profile.role)}>{profile.role}</span>
+          <button style={s.logoutBtn} onClick={onLogout}>로그아웃</button>
         </div>
       </div>
 
-      <div style={style.content}>
+      {/* 콘텐츠 */}
+      <div style={s.content}>
         {activeTab === 'dashboard' && renderDashboard()}
-        {activeTab === 'plan' && renderPlan()}
-        {activeTab === 'actual' && renderActual()}
-        {activeTab === 'fixed' && renderFixed()}
-        {activeTab === 'realestate' && renderRealestate()}
-        {activeTab === 'admin' && <AdminTab profile={profile} onRollback={onRollback} />}
+        {activeTab === 'yearly' && renderYearlySummary()}
+        {activeTab === 'settings' && renderSettings()}
+        {activeTab === 'admin' && profile.role === 'admin' && (
+          <AdminTab profile={profile} onRollback={onRollback} onReload={onReload} />
+        )}
       </div>
     </div>
   )
