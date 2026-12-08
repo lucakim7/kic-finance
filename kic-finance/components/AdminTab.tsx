@@ -16,7 +16,7 @@ export default function AdminTab({ profile, onRollback, onReload }: Props) {
   const [msg, setMsg] = useState('')
 
   // 사용자 추가 폼
-  const [newEmail, setNewEmail] = useState('')
+  const [newUsername, setNewUsername] = useState('')
   const [newPw, setNewPw] = useState('')
   const [newRole, setNewRole] = useState<'admin' | 'editor' | 'viewer'>('editor')
 
@@ -37,16 +37,17 @@ export default function AdminTab({ profile, onRollback, onReload }: Props) {
     setLoading(true)
     setMsg('')
     // Supabase Admin API 대신 signUp 사용 (이메일 확인 비활성화 필요)
-    const { data, error } = await supabase.auth.signUp({ email: newEmail, password: newPw })
+    const email = `${newUsername.trim().toLowerCase()}@kic-finance.internal`
+    const { data, error } = await supabase.auth.signUp({ email, password: newPw })
     if (error || !data.user) {
       setMsg('오류: ' + (error?.message || '사용자 생성 실패'))
       setLoading(false)
       return
     }
     // role 업데이트
-    await supabase.from('kic_profiles').update({ role: newRole, username: newEmail }).eq('id', data.user.id)
-    setMsg('사용자 추가 완료: ' + newEmail)
-    setNewEmail(''); setNewPw('')
+    await supabase.from('kic_profiles').update({ role: newRole, username: newUsername.trim().toLowerCase() }).eq('id', data.user.id)
+    setMsg('사용자 추가 완료: ' + newUsername)
+    setNewUsername(''); setNewPw('')
     await loadUsers()
     setLoading(false)
   }
@@ -114,8 +115,8 @@ export default function AdminTab({ profile, onRollback, onReload }: Props) {
             <div style={s.h3}>새 사용자 추가</div>
             <form onSubmit={addUser} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto auto', gap: 10, alignItems: 'end' }}>
               <div>
-                <label style={{ fontSize: 12, color: '#64748b', display: 'block', marginBottom: 4 }}>이메일</label>
-                <input style={s.input} type="email" value={newEmail} onChange={e => setNewEmail(e.target.value)} required placeholder="user@example.com" />
+                <label style={{ fontSize: 12, color: '#64748b', display: 'block', marginBottom: 4 }}>아이디</label>
+                <input style={s.input} type="text" value={newUsername} onChange={e => setNewUsername(e.target.value)} required placeholder="아이디 입력" />
               </div>
               <div>
                 <label style={{ fontSize: 12, color: '#64748b', display: 'block', marginBottom: 4 }}>비밀번호</label>
