@@ -5,7 +5,7 @@ export const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 )
 
-export type UserRole = 'admin' | 'editor' | 'viewer'
+export type UserRole = 'master' | 'admin' | 'editor' | 'viewer'
 
 export interface Profile {
   id: string

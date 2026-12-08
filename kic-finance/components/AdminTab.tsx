@@ -4,7 +4,8 @@ import { supabase, Profile, ChangeLog } from '@/lib/supabase'
 
 interface Props {
   profile: Profile
-  onRollback: (logId: number, beforeData: any) => Promise<boolean>
+  onLogout: () => void
+  onRollback?: (logId: number, beforeData: any) => Promise<boolean>
   onReload?: () => void
 }
 
@@ -68,7 +69,7 @@ export default function AdminTab({ profile, onRollback, onReload }: Props) {
   async function handleRollback(log: ChangeLog) {
     if (!log.before_data) { alert('이전 데이터가 없어 롤백할 수 없습니다.'); return }
     if (!confirm(`로그 #${log.id} (${log.section})로 데이터를 롤백하시겠습니까?\n이 작업은 현재 모든 데이터를 덮어씁니다.`)) return
-    const ok = await onRollback(log.id, log.before_data)
+    const ok = await onRollback?.(log.id, log.before_data)
     if (ok) { setMsg('롤백 완료'); await loadLogs() }
     else setMsg('롤백 실패')
   }
@@ -93,8 +94,8 @@ export default function AdminTab({ profile, onRollback, onReload }: Props) {
     msg: { background: '#1e2d1e', color: '#4ade80', borderRadius: 7, padding: '10px 14px', fontSize: 13, marginBottom: 16 } as React.CSSProperties,
   }
 
-  const roleLabel = { admin: '관리자', editor: '편집자', viewer: '뷰어' }
-  const roleColor = { admin: '#7c6fcd', editor: '#3b82f6', viewer: '#64748b' }
+  const roleLabel = { master: '마스터', admin: '관리자', editor: '편집자', viewer: '뷰어' }
+  const roleColor = { master: '#f59e0b', admin: '#7c6fcd', editor: '#3b82f6', viewer: '#64748b' }
 
   if (profile.role !== 'admin') return (
     <div style={{ padding: 40, textAlign: 'center', color: '#64748b' }}>관리자만 접근 가능합니다.</div>
