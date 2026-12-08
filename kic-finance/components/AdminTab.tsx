@@ -15,11 +15,9 @@ export default function AdminTab({ profile, onRollback }: Props) {
   const [msg, setMsg] = useState('')
 
   // 사용자 추가 폼
-  const [newUsername, setNewUsername] = useState('')
+  const [newEmail, setNewEmail] = useState('')
   const [newPw, setNewPw] = useState('')
   const [newRole, setNewRole] = useState<'admin' | 'editor' | 'viewer'>('editor')
-  const [changingPwId, setChangingPwId] = useState<string | null>(null)
-  const [changePwVal, setChangePwVal] = useState('')
 
   useEffect(() => { loadUsers(); loadLogs() }, [])
 
@@ -37,39 +35,19 @@ export default function AdminTab({ profile, onRollback }: Props) {
     e.preventDefault()
     setLoading(true)
     setMsg('')
-    const username = newUsername.trim().toLowerCase()
-    const email = `${username}@kic-finance.internal`
-    const res = await fetch('/api/admin/create-user', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password: newPw, role: newRole, email })
-    })
-    const data = await res.json()
-    if (res.ok) {
-      setMsg(`✅ 계정 '${username}' 생성 완료`)
-      setNewUsername(''); setNewPw('')
-      await loadUsers()
-    } else {
-      setMsg('❌ 오류: ' + data.error)
+    // Supabase Admin API 대신 signUp 사용 (이메일 확인 비활성화 필요)
+    const { data, error } = await supabase.auth.signUp({ email: newEmail, password: newPw })
+    if (error || !data.user) {
+      setMsg('오류: ' + (error?.message || '사용자 생성 실패'))
+      setLoading(false)
+      return
     }
+    // role 업데이트
+    await supabase.from('kic_profiles').update({ role: newRole, username: newEmail }).eq('id', data.user.id)
+    setMsg('사용자 추가 완료: ' + newEmail)
+    setNewEmail(''); setNewPw('')
+    await loadUsers()
     setLoading(false)
-  }
-
-  async function handleChangePassword(userId: string, username: string) {
-    if (!changePwVal.trim()) return
-    setMsg('')
-    const res = await fetch('/api/admin/change-password', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId, password: changePwVal })
-    })
-    const data = await res.json()
-    if (res.ok) {
-      setMsg(`✅ '${username}' 비밀번호 변경 완료`)
-      setChangingPwId(null); setChangePwVal('')
-    } else {
-      setMsg('❌ 오류: ' + data.error)
-    }
   }
 
   async function changeRole(userId: string, role: 'admin' | 'editor' | 'viewer') {
@@ -78,20 +56,11 @@ export default function AdminTab({ profile, onRollback }: Props) {
   }
 
   async function deleteUser(userId: string, username: string) {
-    if (!confirm(`'${username}' 계정을 삭제할까요?`)) return
-    setMsg('')
-    const res = await fetch('/api/admin/delete-user', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId })
-    })
-    const data = await res.json()
-    if (res.ok) {
-      setMsg(`✅ '${username}' 계정 삭제 완료`)
-      await loadUsers()
-    } else {
-      setMsg('❌ 오류: ' + data.error)
-    }
+    if (!confirm(`${username} 사용자를 삭제하시겠습니까?`)) return
+    // profiles 삭제 (auth.users는 Supabase Dashboard에서 삭제)
+    await supabase.from('kic_profiles').delete().eq('id', userId)
+    setMsg(`${username} 삭제됨 (Supabase Dashboard > Authentication에서도 삭제 필요)`)
+    await loadUsers()
   }
 
   async function handleRollback(log: ChangeLog) {
@@ -144,12 +113,12 @@ export default function AdminTab({ profile, onRollback }: Props) {
             <div style={s.h3}>새 사용자 추가</div>
             <form onSubmit={addUser} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto auto', gap: 10, alignItems: 'end' }}>
               <div>
-                <label style={{ fontSize: 12, color: '#64748b', display: 'block', marginBottom: 4 }}>아이디</label>
-                <input style={s.input} type="text" value={newUsername} onChange={e => setNewUsername(e.target.value)} required placeholder="아이디 (영문/숫자)" />
+                <label style={{ fontSize: 12, color: '#64748b', display: 'block', marginBottom: 4 }}>이메일</label>
+                <input style={s.input} type="email" value={newEmail} onChange={e => setNewEmail(e.target.value)} required placeholder="user@example.com" />
               </div>
               <div>
                 <label style={{ fontSize: 12, color: '#64748b', display: 'block', marginBottom: 4 }}>비밀번호</label>
-                <input style={s.input} type="password" value={newPw} onChange={e => setNewPw(e.target.value)} required placeholder="6자 이상" minLength={6} />
+                <input style={s.input} type="password" value={newPw} onChange={e => setNewPw(e.target.value)} required placeholder="8자 이상" minLength={8} />
               </div>
               <div>
                 <label style={{ fontSize: 12, color: '#64748b', display: 'block', marginBottom: 4 }}>권한</label>
@@ -168,7 +137,7 @@ export default function AdminTab({ profile, onRollback }: Props) {
             <table style={s.table}>
               <thead>
                 <tr>
-                  <th style={s.th}>아이디</th>
+                  <th style={s.th}>이메일</th>
                   <th style={s.th}>권한</th>
                   <th style={s.th}>가입일</th>
                   <th style={s.th}>마지막 로그인</th>
@@ -187,23 +156,12 @@ export default function AdminTab({ profile, onRollback }: Props) {
                     <td style={s.td}>{new Date(u.created_at).toLocaleDateString('ko-KR')}</td>
                     <td style={s.td}>{u.last_login ? new Date(u.last_login).toLocaleString('ko-KR') : '-'}</td>
                     <td style={s.td}>
-                      {changingPwId === u.id ? (
-                        <div style={{ display: 'flex', gap: 4 }}>
-                          <input style={{ ...s.input, width: 120, padding: '4px 8px' }} type="password" value={changePwVal} onChange={e => setChangePwVal(e.target.value)} placeholder="새 비밀번호" minLength={6} />
-                          <button style={s.btn('#16a34a')} onClick={() => handleChangePassword(u.id, u.username)}>확인</button>
-                          <button style={s.btn('#475569')} onClick={() => { setChangingPwId(null); setChangePwVal('') }}>취소</button>
-                        </div>
-                      ) : (
+                      {u.id !== profile.id && (
                         <>
-                          <button style={s.btn('#475569')} onClick={() => setChangingPwId(u.id)}>비번변경</button>
-                          {u.id !== profile.id && (
-                            <>
-                              {u.role !== 'admin' && <button style={s.btn('#7c6fcd')} onClick={() => changeRole(u.id, 'admin')}>관리자</button>}
-                              {u.role !== 'editor' && <button style={s.btn('#3b82f6')} onClick={() => changeRole(u.id, 'editor')}>편집자</button>}
-                              {u.role !== 'viewer' && <button style={s.btn('#64748b')} onClick={() => changeRole(u.id, 'viewer')}>뷰어</button>}
-                              <button style={s.btn('#ef4444')} onClick={() => deleteUser(u.id, u.username)}>삭제</button>
-                            </>
-                          )}
+                          {u.role !== 'admin' && <button style={s.btn('#7c6fcd')} onClick={() => changeRole(u.id, 'admin')}>관리자</button>}
+                          {u.role !== 'editor' && <button style={s.btn('#3b82f6')} onClick={() => changeRole(u.id, 'editor')}>편집자</button>}
+                          {u.role !== 'viewer' && <button style={s.btn('#64748b')} onClick={() => changeRole(u.id, 'viewer')}>뷰어</button>}
+                          <button style={s.btn('#ef4444')} onClick={() => deleteUser(u.id, u.username)}>삭제</button>
                         </>
                       )}
                     </td>
@@ -236,7 +194,7 @@ export default function AdminTab({ profile, onRollback }: Props) {
               {logs.map(log => (
                 <tr key={log.id}>
                   <td style={s.td}>{log.id}</td>
-                  <td style={{...s.td, whiteSpace: 'nowrap'}}>{new Date(log.created_at).toLocaleString('ko-KR')}</td>
+                  <td style={s.td} style2={{ whiteSpace: 'nowrap' }}>{new Date(log.created_at).toLocaleString('ko-KR')}</td>
                   <td style={s.td}>{log.username}</td>
                   <td style={s.td}>
                     <span style={{
