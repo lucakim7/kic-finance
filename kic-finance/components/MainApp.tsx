@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v25-txlist
+// build: 20261209-v26-direction
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -1573,7 +1573,8 @@ function extractTx(rows) {
         if(out>0) cat=(_day===PAYDAY)?'salary':'advance'; else if(inc>0) cat='advance';
       }
     }
-    txList.push({ month:dt.m, desc, detail, key, lk, emp, day:_day, out, inc, cat, rowIdx:i, extra: extraTxt });
+        const mism = (cat==='income') ? (out>0&&inc===0) : (cat==='advance' ? false : (inc>0&&out===0));
+    txList.push({ month:dt.m, desc, detail, key, lk, emp, mism, day:_day, out, inc, cat, rowIdx:i, extra: extraTxt });
   }
 
   // 월말 결산 잔고 = 그 달 마지막 거래일의 마지막 거래 후 잔액
@@ -1709,7 +1710,7 @@ function loadStep2(file) {
       const months=Object.keys(S.actualData).filter(m=>S.actualData[m]).length;
       const unk=Object.keys(res.unknown);
       st.style.color=unk.length?'#f59e0b':'#34d399';
-      st.textContent='✅ '+S.transactions.length+'건 집계 완료 — '+months+'개월 반영됨'+(unk.length?' · ⚠️ 알 수 없는 카테고리('+unk.join(', ')+')는 입금은 수입, 출금은 기타지출로 처리':'');
+      st.textContent='✅ '+S.transactions.length+'건 집계 완료 — '+months+'개월 반영됨'+(res.txList.some(t=>t.mism)?' · ⚠️ 입출금 방향과 분류가 안 맞는 건 '+res.txList.filter(t=>t.mism).length+'건':'')+(unk.length?' · ⚠️ 알 수 없는 카테고리('+unk.join(', ')+')는 입금은 수입, 출금은 기타지출로 처리':'');
       // step2 카드 테두리 강조
       document.getElementById('step2-card').style.borderColor='#a78bfa';
     } catch(err){ st.style.color='#f87171'; st.textContent='오류: '+err.message; }
@@ -1721,7 +1722,7 @@ function loadStep2(file) {
 function compareLearn(txList) {
   const g = {};
   txList.forEach(function(t){
-    if (t.emp && t.out > 0 && t.day === PAYDAY) return;
+    if (t.mism || (t.emp && t.out > 0 && t.day === PAYDAY)) return;
     const key = (t.lk || t.key || t.desc || '').toLowerCase();
     if (!key.trim()) return;
     const o = g[key] || (g[key] = { desc: (t.key || t.desc) + (/#d(\\d+)$/.test(t.lk || '') ? ' (' + RegExp.$1 + '일)' : (t.lk && t.lk !== t.key ? ' (25일 외 개인 지급)' : '')), emp: !!t.emp, n: 0, inc: 0, out: 0, cats: {}, known: S.customCategoryMap[key] !== undefined || S.customCategoryMap[key.replace(/#d\\d+$/, '')] !== undefined, prev: null, det: {} });
@@ -1750,19 +1751,20 @@ function renderCompare(cmp, st, txList) {
   let box = document.getElementById('step2-compare');
   if (!box) { box = document.createElement('div'); box.id = 'step2-compare'; st.parentNode.appendChild(box); }
   const lab = k => (CATEGORIES[k] && CATEGORIES[k].label) || k;
-  const color = { '확인필요': '#fb923c', '충돌': '#f87171', '변경': '#fbbf24', '신규': '#38bdf8', '급여규칙': '#a78bfa', '동일': '#64748b' };
-  const ord = { '확인필요': 0, '충돌': 1, '변경': 2, '신규': 3, '급여규칙': 4, '동일': 5 };
+  const color = { '방향확인': '#ef4444', '확인필요': '#fb923c', '충돌': '#f87171', '변경': '#fbbf24', '신규': '#38bdf8', '급여규칙': '#a78bfa', '동일': '#64748b' };
+  const ord = { '방향확인': 0, '확인필요': 1, '충돌': 2, '변경': 3, '신규': 4, '급여규칙': 5, '동일': 6 };
   const list = (txList || []).map(function(t, i){
     const key = (t.lk || t.key || t.desc || '').toLowerCase();
     let inf = cmp.info[key];
     if (t.emp && t.out > 0 && t.day === PAYDAY) inf = { kind: '급여규칙', prev: '-' };
+    if (t.mism) inf = { kind: '방향확인', prev: '-' };
     if (!inf) inf = { kind: '동일', prev: '-' };
     return { i, t, kind: inf.kind, prev: inf.prev };
   }).sort((a, b) => ord[a.kind] - ord[b.kind] || a.t.month - b.t.month || a.t.day - b.t.day || a.i - b.i);
   const cnt = k => list.filter(r => r.kind === k).length;
   const th = x => \`<th style="padding:4px 6px;background:#252840;color:#94a3b8;text-align:left;position:sticky;top:0">\${x}</th>\`;
-  box.innerHTML = \`<div style="margin-top:10px;font-size:12px;font-weight:700;color:#e2e8f0">🔎 건별 분류 내역 (전체 \${list.length}건 · 확인필요 \${cnt('확인필요')} · 충돌 \${cnt('충돌')} · 변경 \${cnt('변경')} · 신규 \${cnt('신규')})</div>
-    <div style="font-size:10px;color:#94a3b8;margin:3px 0 6px">이 파일의 분류는 기본 데이터로 저장되어 다음 업로드부터 자동 적용됩니다. 확인필요(사람 이름 수취인의 25일 외 지급인데 항목을 모르는 건)와 충돌(같은 항목이 다르게 분류됨)은 저장하지 않았습니다. 확인필요는 엑셀 카테고리 열에 항목을 적어 다시 올려주세요.</div>\`
+  box.innerHTML = \`<div style="margin-top:10px;font-size:12px;font-weight:700;color:#e2e8f0">🔎 건별 분류 내역 (전체 \${list.length}건 · 방향확인 \${cnt('방향확인')} · 확인필요 \${cnt('확인필요')} · 충돌 \${cnt('충돌')} · 변경 \${cnt('변경')} · 신규 \${cnt('신규')})</div>
+    <div style="font-size:10px;color:#94a3b8;margin:3px 0 6px">이 파일의 분류는 기본 데이터로 저장되어 다음 업로드부터 자동 적용됩니다. 확인필요(사람 이름 수취인의 25일 외 지급인데 항목을 모르는 건)와 충돌(같은 항목이 다르게 분류됨)은 저장하지 않았습니다. 확인필요는 엑셀 카테고리 열에 항목을 적어 다시 올려주세요. 방향확인은 입금인데 지출 분류이거나 출금인데 수입 분류인 건으로, 저장하지 않았으니 카테고리를 고쳐 다시 올려주세요.</div>\`
     + (list.length ? \`<div style="max-height:480px;overflow:auto"><table style="width:100%;font-size:11px;border-collapse:collapse"><thead><tr>\${['구분','기재내용','날짜','금액','기존 분류','확정 분류'].map(th).join('')}</tr></thead><tbody>\`
     + list.map(r => { const t = r.t, isIn = t.inc > 0 && t.out === 0;
       return \`<tr style="border-bottom:1px solid #1e2135"><td style="padding:4px 6px;color:\${color[r.kind]};font-weight:700;white-space:nowrap">\${r.kind}</td><td style="padding:4px 6px;text-align:left">\${t.key || t.desc}</td><td style="padding:4px 6px;text-align:left;white-space:nowrap">\${t.month}월 \${t.day}일</td><td style="padding:4px 6px;text-align:right;color:\${isIn ? '#34d399' : '#f87171'}">\${isIn ? '+' : '-'}\${(t.inc || t.out).toLocaleString()}</td><td style="padding:4px 6px;text-align:left">\${r.prev}</td><td style="padding:4px 6px;text-align:left">\${lab(t.cat)}</td></tr>\`; }).join('')
