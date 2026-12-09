@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v37-meal-kw
+// build: 20261209-v38-no-amt20
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -605,7 +605,6 @@ const S = {
   ],
   salesTarget: 0,
   customCategoryMap: {},
-  amountMap: {},
   extraIncome: {},
   extraExpense: {},
   customExpRows: null,
@@ -1292,8 +1291,6 @@ function getKeywords(cat) {
     : kwText(CATEGORIES[cat].keywords).split(',').map(k=>k.trim().toLowerCase()).filter(Boolean);
 }
 
-// 금액 비교: 학습된 기준 금액(최근 3개) 중 하나와 20% 이내면 비슷한 금액
-function amtNear(list, a) { return list.some(r => r === 0 ? a === 0 : Math.abs(a - r) <= 0.2 * r); }
 function categorize(desc, extra, noLearn) {
   const d0 = (desc || '').toLowerCase(), d = d0.replace(/#d\\d+$/, '');
   if (!noLearn && S.customCategoryMap[d0]) return S.customCategoryMap[d0];
@@ -1446,9 +1443,6 @@ function extractTx(rows) {
     const amt=inc||out, kl=key.toLowerCase();
     const sp=SALARY_PEOPLE.some(function(n){ return (desc+' '+detail+' '+extraTxt).indexOf(n)>=0; });
     const emp=isPersonPay(detail, desc, key, out)||(sp&&out>0);
-    const dayList=S.amountMap[kl+'#d'+_day];
-    let amtDiff;
-    if(dayList&&dayList.length&&!amtNear(dayList,amt)) amtDiff=dayList[dayList.length-1];
     const lk=key+'#d'+_day;
     let cat;
     if(colCat>=0){
@@ -1464,7 +1458,7 @@ function extractTx(rows) {
       else if((cat=categorize(rawCat,'',true))!=='misc'&&isInCat(cat)===(inc>0&&out===0)){}
       else { cat=(inc>0&&out===0)?'income':'misc'; unknown[rawCat]=(unknown[rawCat]||0)+1; }
     } else {
-      cat=categorize(lk, '', amtDiff!==undefined);
+      cat=categorize(lk, '');
       // 키워드에 안 걸린 입금은 수입으로 (출금은 기타지출 유지)
       if(cat==='misc' && inc>0 && out===0) cat='income';
       if(cat==='deposit' && out>0) cat='refund';
@@ -1474,8 +1468,8 @@ function extractTx(rows) {
         const origCat = cat;
     const mism = isInCat(cat) ? (out>0&&inc===0) : (cat==='advance' ? false : (inc>0&&out===0));
     if (mism) cat = (inc>0&&out===0) ? 'income' : 'misc';
-    const note = amtDiff!==undefined ? ('학습 금액 기준 '+amtDiff.toLocaleString()+'원과 차이') : (mism?'입출금 방향과 분류 불일치':'');
-    txList.push({ month:dt.m, desc, detail, key, lk, emp, sp, amtDiff, note, mism, origCat, day:_day, out, inc, cat, rowIdx:i, extra: extraTxt });
+    const note = mism?'입출금 방향과 분류 불일치':'';
+    txList.push({ month:dt.m, desc, detail, key, lk, emp, sp, note, mism, origCat, day:_day, out, inc, cat, rowIdx:i, extra: extraTxt });
   }
 
   // 월말 결산 잔고 = 그 달 마지막 거래일의 마지막 거래 후 잔액
@@ -1607,7 +1601,7 @@ function loadStep2(file) {
       const months=Object.keys(S.actualData).filter(m=>S.actualData[m]).length;
       const unk=Object.keys(res.unknown);
       st.style.color=unk.length?'#f59e0b':'#34d399';
-      st.textContent='✅ '+S.transactions.length+'건 집계 완료 — '+months+'개월 반영됨'+(res.txList.some(t=>t.amtDiff!==undefined)?' · ⚠️ 학습 금액과 차이 나는 건 '+res.txList.filter(t=>t.amtDiff!==undefined).length+'건':'')+(res.txList.some(t=>t.mism)?' · ⚠️ 입출금 방향과 분류가 안 맞는 건 '+res.txList.filter(t=>t.mism).length+'건(입금→수입, 지급→기타지출로 배분)':'')+(unk.length?' · ⚠️ 알 수 없는 카테고리('+unk.join(', ')+')는 입금은 수입, 출금은 기타지출로 처리':'');
+      st.textContent='✅ '+S.transactions.length+'건 집계 완료 — '+months+'개월 반영됨'+(res.txList.some(t=>t.mism)?' · ⚠️ 입출금 방향과 분류가 안 맞는 건 '+res.txList.filter(t=>t.mism).length+'건(입금→수입, 지급→기타지출로 배분)':'')+(unk.length?' · ⚠️ 알 수 없는 카테고리('+unk.join(', ')+')는 입금은 수입, 출금은 기타지출로 처리':'');
       // step2 카드 테두리 강조
       document.getElementById('step2-card').style.borderColor='#a78bfa';
     } catch(err){ st.style.color='#f87171'; st.textContent='오류: '+err.message; }
@@ -1625,7 +1619,7 @@ function compareLearn(txList) {
     const o = g[key] || (g[key] = { desc: (t.key || t.desc) + (/#d(\\d+)$/.test(t.lk || '') ? ' (' + RegExp.$1 + '일)' : ''), emp: !!t.emp, n: 0, inc: 0, out: 0, cats: {}, known: S.customCategoryMap[key] !== undefined || S.customCategoryMap[key.replace(/#d\\d+$/, '')] !== undefined, prev: null, det: {} });
     if (o.prev === null) { let p = categorize(t.lk || t.key || t.desc, ''); if (p === 'misc' && t.inc > 0 && t.out === 0) p = 'income'; if (p === 'deposit' && t.out > 0) p = 'refund'; o.prev = S.customCategoryMap[key] !== undefined ? S.customCategoryMap[key] : p; }
     const dk = (t.detail || t.desc || '').trim(); o.det[dk] = (o.det[dk] || 0) + 1;
-    o.amt = (o.amt || 0) + (t.inc || t.out); o.n++; o.inc += t.inc; o.out += t.out; o.cats[t.cat] = (o.cats[t.cat] || 0) + 1;
+    o.n++; o.inc += t.inc; o.out += t.out; o.cats[t.cat] = (o.cats[t.cat] || 0) + 1;
   });
   const lab = k => (CATEGORIES[k] && CATEGORIES[k].label) || k;
   const rows = [], bases = {}, info = {};
@@ -1636,7 +1630,6 @@ function compareLearn(txList) {
     if (!o.emp) { const bk = key.replace(/#d\\d+$/, ''); (bases[bk] || (bases[bk] = {}))[cat] = 1; }
     if (o.emp && cat === 'misc') { info[key] = { kind: '확인필요', prev: '-' }; rows.push({ kind: '확인필요', o, prev: '-', now: lab(cat) }); return; }
     S.customCategoryMap[key] = cat;
-    { const mean = Math.round(o.amt / o.n), arr = S.amountMap[key] || []; if (arr.length && amtNear([arr[arr.length - 1]], mean)) arr[arr.length - 1] = mean; else arr.push(mean); S.amountMap[key] = arr.slice(-3); }
     info[key] = { kind: o.prev !== cat ? '변경' : (o.known ? '동일' : '신규'), prev: lab(o.prev) };
     if (o.prev !== cat) rows.push({ kind: '변경', o, prev: lab(o.prev), now: lab(cat) });
   });
@@ -1648,20 +1641,19 @@ function compareLearn(txList) {
 function renderCompare(cmp, st, txList) {
   const box = document.getElementById('step2-compare');
   const lab = k => (CATEGORIES[k] && CATEGORIES[k].label) || k;
-  const color = { '금액확인': '#facc15', '방향확인': '#ef4444', '확인필요': '#fb923c', '충돌': '#f87171', '변경': '#fbbf24', '신규': '#38bdf8', '동일': '#64748b' };
-  const ord = { '방향확인': 0, '금액확인': 1, '확인필요': 2, '충돌': 3, '변경': 4, '신규': 5, '동일': 6 };
+  const color = { '방향확인': '#ef4444', '확인필요': '#fb923c', '충돌': '#f87171', '변경': '#fbbf24', '신규': '#38bdf8', '동일': '#64748b' };
+  const ord = { '방향확인': 0, '확인필요': 1, '충돌': 2, '변경': 3, '신규': 4, '동일': 5 };
   const list = (txList || []).map(function(t, i){
     const key = (t.lk || t.key || t.desc || '').toLowerCase();
     let inf = cmp.info[key];
-    if (t.amtDiff !== undefined && !t.mism) inf = { kind: '금액확인', prev: (inf.prev === '-' ? '' : inf.prev + ' · ') + '기준 ' + t.amtDiff.toLocaleString() + '원' };
     if (t.mism) inf = { kind: '방향확인', prev: '입력: ' + lab(t.origCat) };
     if (!inf) inf = { kind: '동일', prev: '-' };
     return { i, t, kind: inf.kind, prev: inf.prev };
   }).sort((a, b) => ord[a.kind] - ord[b.kind] || a.t.month - b.t.month || a.t.day - b.t.day || a.i - b.i);
   const cnt = k => list.filter(r => r.kind === k).length;
   const th = x => \`<th style="padding:4px 6px;background:#252840;color:#94a3b8;text-align:left;position:sticky;top:0">\${x}</th>\`;
-  box.innerHTML = \`<div style="margin-top:10px;font-size:12px;font-weight:700;color:#e2e8f0">🔎 건별 분류 내역 (전체 \${list.length}건 · 방향확인 \${cnt('방향확인')} · 금액확인 \${cnt('금액확인')} · 확인필요 \${cnt('확인필요')} · 충돌 \${cnt('충돌')} · 변경 \${cnt('변경')} · 신규 \${cnt('신규')})</div>
-    <div style="font-size:10px;color:#94a3b8;margin:3px 0 6px">이 파일의 분류는 기본 데이터로 저장되어 다음 업로드부터 자동 적용됩니다. 확인필요(사람 이름 수취인에게 지급했는데 아직 학습된 항목이 없는 건)와 충돌(같은 항목이 다르게 분류됨)은 저장하지 않았습니다. 확인필요는 엑셀 카테고리 열에 항목을 적어 다시 올려주세요. 금액확인은 같은 기재내용·같은 날짜로 학습한 금액과 20% 넘게 차이 나는 건입니다. 방향확인은 입금인데 지출 분류이거나 지급인데 수입 분류인 건으로, 금액은 입금→수입, 지급→기타지출로 배분했고 학습은 하지 않았습니다. 카테고리를 고쳐 다시 올려주세요.</div>\`
+  box.innerHTML = \`<div style="margin-top:10px;font-size:12px;font-weight:700;color:#e2e8f0">🔎 건별 분류 내역 (전체 \${list.length}건 · 방향확인 \${cnt('방향확인')} · 확인필요 \${cnt('확인필요')} · 충돌 \${cnt('충돌')} · 변경 \${cnt('변경')} · 신규 \${cnt('신규')})</div>
+    <div style="font-size:10px;color:#94a3b8;margin:3px 0 6px">이 파일의 분류는 기본 데이터로 저장되어 다음 업로드부터 자동 적용됩니다. 확인필요(사람 이름 수취인에게 지급했는데 아직 학습된 항목이 없는 건)와 충돌(같은 항목이 다르게 분류됨)은 저장하지 않았습니다. 확인필요는 엑셀 카테고리 열에 항목을 적어 다시 올려주세요. 방향확인은 입금인데 지출 분류이거나 지급인데 수입 분류인 건으로, 금액은 입금→수입, 지급→기타지출로 배분했고 학습은 하지 않았습니다. 카테고리를 고쳐 다시 올려주세요.</div>\`
     + (list.length ? \`<div style="max-height:78vh;overflow:auto"><table style="width:100%;font-size:11px;border-collapse:collapse"><thead><tr>\${['구분','기재내용','날짜','금액','기존 분류','확정 분류'].map(th).join('')}</tr></thead><tbody>\`
     + list.map(r => { const t = r.t, isIn = t.inc > 0 && t.out === 0;
       return \`<tr style="border-bottom:1px solid #1e2135"><td style="padding:4px 6px;color:\${color[r.kind]};font-weight:700;white-space:nowrap">\${r.kind}</td><td style="padding:4px 6px;text-align:left">\${t.key || t.desc}</td><td style="padding:4px 6px;text-align:left;white-space:nowrap">\${t.month}월 \${t.day}일</td><td style="padding:4px 6px;text-align:right;color:\${isIn ? '#34d399' : '#f87171'}">\${isIn ? '+' : '-'}\${(t.inc || t.out).toLocaleString()}</td><td style="padding:4px 6px;text-align:left">\${r.prev}</td><td style="padding:4px 6px;text-align:left">\${lab(t.cat)}</td></tr>\`; }).join('')
@@ -1909,7 +1901,7 @@ function saveData() {
       settledMonths: S.settledMonths,
       events: S.events,
       salesTarget: S.salesTarget,
-      customCategoryMap: S.customCategoryMap, amountMap: S.amountMap, mapVer: 2, kwVer: 3,
+      customCategoryMap: S.customCategoryMap, mapVer: 2, kwVer: 3,
       categoryKeywords: Object.fromEntries(Object.entries(CATEGORIES).map(([k,v])=>[k,v.keywords])),
       transactions: S.transactions,
       extraIncome: S.extraIncome,
@@ -1972,7 +1964,6 @@ function loadData() {
     if (d.events) S.events = d.events;
     if (d.salesTarget != null) S.salesTarget = d.salesTarget;
     if (d.customCategoryMap && d.mapVer === 2) S.customCategoryMap = d.customCategoryMap;
-    if (d.amountMap && d.mapVer === 2) S.amountMap = d.amountMap;
     if (d.categoryKeywords && d.kwVer === 3) Object.entries(d.categoryKeywords).forEach(([k,v])=>{ if(CATEGORIES[k]) CATEGORIES[k].keywords=kwText(v); });
     if (d.transactions) S.transactions = d.transactions;
     if (d.extraIncome) { S.extraIncome = d.extraIncome; Object.keys(S.extraIncome).forEach(m => ensureEIA(parseInt(m))); }
