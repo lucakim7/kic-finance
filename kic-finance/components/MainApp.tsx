@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v34-dropdown
+// build: 20261209-v35-layout
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -335,8 +335,9 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
 <div id="tab-upload" class="panel">
   <div class="upload-panel">
     <!-- 단계 안내 -->
-    <div style="display:flex;gap:12px;margin-bottom:16px;align-items:stretch">
-      <div id="step1-card" style="flex:1;background:#1a1d2e;border:2px solid #3b82f6;border-radius:10px;padding:16px">
+    <div style="display:flex;gap:12px;margin-bottom:16px;align-items:flex-start;flex-wrap:wrap">
+     <div style="flex:1 1 380px;min-width:0;display:flex;flex-direction:column;gap:12px">
+      <div id="step1-card" style="background:#1a1d2e;border:2px solid #3b82f6;border-radius:10px;padding:16px">
         <div style="font-size:13px;font-weight:700;color:#60a5fa;margin-bottom:6px">① 1단계 — 거래내역 업로드</div>
         <div style="font-size:11px;color:#94a3b8;margin-bottom:12px">은행 거래내역 엑셀을 올리면 분류 열을 추가해 다운로드해 드립니다. 분류를 검토 후 2단계에서 올려주세요.</div>
         <label for="file-input-step1" style="display:inline-block;padding:9px 20px;background:linear-gradient(135deg,#3b82f6,#6366f1);color:#fff;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer">
@@ -348,7 +349,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
           <button onclick="downloadClassified()" style="padding:8px 20px;background:#10b981;color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer">⬇️ 분류된 엑셀 다운로드</button>
         </div>
       </div>
-      <div id="step2-card" style="flex:1;background:#1a1d2e;border:2px solid #2d3148;border-radius:10px;padding:16px">
+      <div id="step2-card" style="background:#1a1d2e;border:2px solid #2d3148;border-radius:10px;padding:16px">
         <div style="font-size:13px;font-weight:700;color:#a78bfa;margin-bottom:6px">② 2단계 — 확인된 파일 업로드</div>
         <div style="font-size:11px;color:#94a3b8;margin-bottom:12px">분류 검토 완료된 파일을 올리면 집계에 반영됩니다.</div>
         <label for="file-input-step2" style="display:inline-block;padding:9px 20px;background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer">
@@ -356,7 +357,8 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
         </label>
         <input type="file" id="file-input-step2" accept=".xlsx,.xls,.csv" onchange="loadStep2(this.files[0])" style="display:none">
         <div id="step2-status" style="margin-top:10px;font-size:11px;color:#64748b;padding:6px 8px;background:#0f1117;border-radius:5px">대기 중</div>
-    <div class="card" style="margin:12px 0 0">
+      </div>
+    <div class="card" style="margin:0">
       <div class="card-title">📊 월별 실적 집계 (업로드 기준) <span style="font-size:11px;color:#64748b">— 완료를 풀고 다시 업로드한 뒤 확정하면 그 값으로 수정됩니다</span></div>
       <div class="table-wrap">
         <table id="monthly-actual-tbl">
@@ -368,8 +370,9 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
           <tbody id="monthly-actual-body"></tbody>
         </table>
       </div>
-      </div>
     </div>
+     </div>
+     <div id="step2-compare" style="flex:1.6 1 480px;min-width:0;background:#1a1d2e;border:2px solid #2d3148;border-radius:10px;padding:14px"><div style="color:#64748b;font-size:11px">2단계 파일을 올리면 건별 분류 내역이 여기에 표시됩니다.</div></div>
     </div>
   </div>
 </div>
@@ -1650,8 +1653,7 @@ function compareLearn(txList) {
   return { rows, info, total: Object.keys(g).length };
 }
 function renderCompare(cmp, st, txList) {
-  let box = document.getElementById('step2-compare');
-  if (!box) { box = document.createElement('div'); box.id = 'step2-compare'; st.parentNode.appendChild(box); }
+  const box = document.getElementById('step2-compare');
   const lab = k => (CATEGORIES[k] && CATEGORIES[k].label) || k;
   const color = { '금액확인': '#facc15', '방향확인': '#ef4444', '확인필요': '#fb923c', '충돌': '#f87171', '변경': '#fbbf24', '신규': '#38bdf8', '급여규칙': '#a78bfa', '동일': '#64748b' };
   const ord = { '방향확인': 0, '금액확인': 1, '확인필요': 2, '충돌': 3, '변경': 4, '신규': 5, '급여규칙': 6, '동일': 7 };
@@ -1668,7 +1670,7 @@ function renderCompare(cmp, st, txList) {
   const th = x => \`<th style="padding:4px 6px;background:#252840;color:#94a3b8;text-align:left;position:sticky;top:0">\${x}</th>\`;
   box.innerHTML = \`<div style="margin-top:10px;font-size:12px;font-weight:700;color:#e2e8f0">🔎 건별 분류 내역 (전체 \${list.length}건 · 방향확인 \${cnt('방향확인')} · 금액확인 \${cnt('금액확인')} · 확인필요 \${cnt('확인필요')} · 충돌 \${cnt('충돌')} · 변경 \${cnt('변경')} · 신규 \${cnt('신규')})</div>
     <div style="font-size:10px;color:#94a3b8;margin:3px 0 6px">이 파일의 분류는 기본 데이터로 저장되어 다음 업로드부터 자동 적용됩니다. 확인필요(사람 이름 수취인의 25일 외 지급인데 항목을 모르는 건)와 충돌(같은 항목이 다르게 분류됨)은 저장하지 않았습니다. 확인필요는 엑셀 카테고리 열에 항목을 적어 다시 올려주세요. 금액확인은 같은 기재내용·같은 날짜로 학습한 금액(25일 급여 포함)과 20% 넘게 차이 나는 건입니다. 방향확인은 입금인데 지출 분류이거나 지급인데 수입 분류인 건으로, 금액은 입금→수입, 지급→기타지출로 배분했고 학습은 하지 않았습니다. 카테고리를 고쳐 다시 올려주세요.</div>\`
-    + (list.length ? \`<div style="max-height:480px;overflow:auto"><table style="width:100%;font-size:11px;border-collapse:collapse"><thead><tr>\${['구분','기재내용','날짜','금액','기존 분류','확정 분류'].map(th).join('')}</tr></thead><tbody>\`
+    + (list.length ? \`<div style="max-height:78vh;overflow:auto"><table style="width:100%;font-size:11px;border-collapse:collapse"><thead><tr>\${['구분','기재내용','날짜','금액','기존 분류','확정 분류'].map(th).join('')}</tr></thead><tbody>\`
     + list.map(r => { const t = r.t, isIn = t.inc > 0 && t.out === 0;
       return \`<tr style="border-bottom:1px solid #1e2135"><td style="padding:4px 6px;color:\${color[r.kind]};font-weight:700;white-space:nowrap">\${r.kind}</td><td style="padding:4px 6px;text-align:left">\${t.key || t.desc}</td><td style="padding:4px 6px;text-align:left;white-space:nowrap">\${t.month}월 \${t.day}일</td><td style="padding:4px 6px;text-align:right;color:\${isIn ? '#34d399' : '#f87171'}">\${isIn ? '+' : '-'}\${(t.inc || t.out).toLocaleString()}</td><td style="padding:4px 6px;text-align:left">\${r.prev}</td><td style="padding:4px 6px;text-align:left">\${lab(t.cat)}</td></tr>\`; }).join('')
     + \`</tbody></table></div>\` : '<div style="color:#64748b;font-size:11px">내역이 없습니다.</div>');
