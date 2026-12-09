@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v27-tuitionin
+// build: 20261209-v28-incomecats
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -663,8 +663,10 @@ const CATEGORIES = {
   meals:    { label: '급식·기타',keywords: '급식,식사,식비,meal,식당,구내' },
   tuition:  { label: '학비(학교)',keywords: '학교,학비,등록금,tuition,납부' },
   advance:  { label: '가수금',   keywords: '' },
+  deposit:  { label: '보증금 입금', keywords: '보증금' },
   tuitionin:{ label: '학비 수입', keywords: '연간비,학부모,수납' },
-  income:   { label: '수입',     keywords: '보증금,입금,fee' },
+  income:   { label: '기타 수입', keywords: '입금,fee' },
+  refund:   { label: '보증금 출금', keywords: '' },
   misc:     { label: '기타지출', keywords: '' },
 };
 
@@ -1409,18 +1411,20 @@ function rebuildActualData() {
     const shortIn = mTx.reduce((s,x) => s+(x.cat==='advance'?x.inc:0), 0);
     const tuitIn = mTx.reduce((s,x) => s+(x.cat==='tuitionin'?x.inc:0), 0);
     const otherIn = mTx.reduce((s,x) => s+(x.cat==='income'?x.inc:0), 0);
-    const income = tuitIn + otherIn + shortIn;
+    const depIn = mTx.reduce((s,x) => s+(x.cat==='deposit'?x.inc:0), 0);
+    const income = tuitIn + otherIn + depIn + shortIn;
     const sumCat = (c) => mTx.reduce((s,x) => s+(x.cat===c?x.out:0), 0);  
     const salary=sumCat('salary'), dorm=sumCat('dorm'), bus=sumCat('transport');
     const tax=sumCat('tax'), teacher=sumCat('teacher'), office=sumCat('office');
     const meals=sumCat('meals'), tuition=sumCat('tuition'), misc=sumCat('misc'), advance=sumCat('advance');
-    const dep=mTx.reduce((s,x)=>s+(x.cat==='income'&&((x.key||'')+x.desc).includes('보증금')?x.inc:0),0);
-    const ann=tuitIn, other=otherIn-dep;
+    const depKw=mTx.reduce((s,x)=>s+(x.cat==='income'&&((x.key||'')+x.desc).includes('보증금')?x.inc:0),0);
+    const dep=depIn+depKw, refund=sumCat('refund');
+    const ann=tuitIn, other=otherIn-depKw;
     const transport=bus;
     const misc_exp=misc;
-    const total_exp=salary+dorm+bus+tax+teacher+office+meals+tuition+misc+advance;
+    const total_exp=salary+dorm+bus+tax+teacher+office+meals+tuition+misc+advance+refund;
     const bal=S.monthEndBalances[m]||undefined;
-    S.actualData[m]={income,dep,ann,short:shortIn,advance,other,salary,dorm,transport,bus,tax,teacher,office,meals,tuition,misc,misc_exp,total_exp,net:income-total_exp,bal};
+    S.actualData[m]={income,dep,ann,short:shortIn,advance,other,refund,salary,dorm,transport,bus,tax,teacher,office,meals,tuition,misc,misc_exp,total_exp,net:income-total_exp,bal};
   }
 }
 
@@ -1498,11 +1502,11 @@ function isPersonPay(detail, desc, key, out) {
   return out > 0 && /^[가-힣]{2,4}$/.test(nm) && !ORG_WORDS.test(nm) && categorize(nm, '') === 'misc';
 }
 // 엑셀 카테고리 열에 현금흐름표 이름으로 적힌 경우도 인식 (공백 제거 후 비교)
-const CAT_ALIAS = { '외부기숙사비':'dorm','외부기숙사임대료':'dorm','외부기숙사':'dorm','외부':'dorm','통학버스비':'transport','통학버스':'transport','법인차량':'transport','법인차량비':'transport','법인카드':'misc','사무실임대료':'office','기타수입':'income','기타지출':'misc','행사비':'misc','홍보':'misc','홍보및행사비':'misc','홍보및출장비':'misc','행사비및문화체험':'misc','가수금출금':'advance','가수금입금':'advance','가수금지출':'advance','가수금수입':'advance','급식비':'meals','급식':'meals','세금및보험료':'tax','세금보험':'tax','한국어강사료':'teacher','학비(수업료,운영지원비)':'tuition','직원급여':'salary','학비수입':'tuitionin','학비입금':'tuitionin','학생보증금입금':'income','학생보증금출금':'income','보증금':'income' };
+const CAT_ALIAS = { '외부기숙사비':'dorm','외부기숙사임대료':'dorm','외부기숙사':'dorm','외부':'dorm','통학버스비':'transport','통학버스':'transport','법인차량':'transport','법인차량비':'transport','법인카드':'misc','사무실임대료':'office','기타수입':'income','기타지출':'misc','행사비':'misc','홍보':'misc','홍보및행사비':'misc','홍보및출장비':'misc','행사비및문화체험':'misc','가수금출금':'advance','가수금입금':'advance','가수금지출':'advance','가수금수입':'advance','급식비':'meals','급식':'meals','세금및보험료':'tax','세금보험':'tax','한국어강사료':'teacher','학비(수업료,운영지원비)':'tuition','직원급여':'salary','학비수입':'tuitionin','학비입금':'tuitionin','학생보증금입금':'deposit','보증금입금':'deposit','학생보증금출금':'refund','보증금출금':'refund' };
 function extractTx(rows) {
   let headerIdx=-1, colDate=-1, colDesc=-1, colDetail=-1, colOut=-1, colIn=-1, colAmt=-1, colBal=-1, colCat=-1;
   for(let i=0;i<Math.min(10,rows.length);i++){
-    const r=rows[i].map(c=>String(c||'').toLowerCase());
+    const r=rows[i].map(c=>String(c||'').toLowerCase().replace(/\\s/g,''));
     const dIdx=r.findIndex(c=>c.includes('거래일시')||c.includes('날짜')||c.includes('일자')||c.includes('거래일')||c.includes('date'));
     const descIdx=r.findIndex(c=>c.includes('적요'));
     const detailIdx=r.findIndex(c=>c.includes('기재내용'));
@@ -1513,7 +1517,7 @@ function extractTx(rows) {
     const catIdx=r.findIndex(c=>c.includes('카테고리')||c.includes('category')||c.includes('분류'));
     if(dIdx>=0){
       headerIdx=i; colDate=dIdx;
-      colDesc=descIdx>=0?descIdx:(dIdx+1); colDetail=detailIdx;
+      colDesc=descIdx>=0?descIdx:(detailIdx>=0?detailIdx:(dIdx+1)); colDetail=detailIdx;
       colOut=outIdx; colIn=inIdx; colAmt=amtIdx; colBal=balIdx; colCat=catIdx;
       break;
     }
@@ -1556,6 +1560,7 @@ function extractTx(rows) {
       if(byLabel) cat=byLabel[0];
       else if(!rawCat) cat='misc';
       else if(CATEGORIES[rawCat]) cat=rawCat;
+      else if(/^(학생)?보증금$/.test(rawCat.replace(/\\s/g,''))) cat=(inc>0&&out===0)?'deposit':'refund';
       else if(rawCat.replace(/\\s/g,'')==='학비') cat=(inc>0&&out===0)?'tuitionin':'tuition';
       else if(CAT_ALIAS[rawCat.replace(/\\s/g,'')]) cat=CAT_ALIAS[rawCat.replace(/\\s/g,'')];
       else { cat=(inc>0&&out===0)?'income':'misc'; unknown[rawCat]=(unknown[rawCat]||0)+1; }
@@ -1570,14 +1575,17 @@ function extractTx(rows) {
       cat=categorize(lk, '');
       // 키워드에 안 걸린 입금은 수입으로 (출금은 기타지출 유지)
       if(cat==='misc' && inc>0 && out===0) cat='income';
+      if(cat==='deposit' && out>0) cat='refund';
       // 대표자 급여/가수금 규칙: 매월 25일 지급은 급여, 그 외 지급·입금은 가수금
       if(emp&&out>0&&_day===PAYDAY) cat='salary';
       if(SALARY_PEOPLE.some(function(n){ return (desc+' '+detail+' '+extraTxt).indexOf(n)>=0; })){
         if(out>0) cat=(_day===PAYDAY)?'salary':'advance'; else if(inc>0) cat='advance';
       }
     }
-        const mism = (cat==='income'||cat==='tuitionin') ? (out>0&&inc===0) : (cat==='advance' ? false : (inc>0&&out===0));
-    txList.push({ month:dt.m, desc, detail, key, lk, emp, mism, day:_day, out, inc, cat, rowIdx:i, extra: extraTxt });
+        const origCat = cat;
+    const mism = (cat==='income'||cat==='tuitionin'||cat==='deposit') ? (out>0&&inc===0) : (cat==='advance' ? false : (inc>0&&out===0));
+    if (mism) cat = (inc>0&&out===0) ? 'income' : 'misc';
+    txList.push({ month:dt.m, desc, detail, key, lk, emp, mism, origCat, day:_day, out, inc, cat, rowIdx:i, extra: extraTxt });
   }
 
   // 월말 결산 잔고 = 그 달 마지막 거래일의 마지막 거래 후 잔액
@@ -1620,6 +1628,7 @@ function _fmtDate(ts){ const d=new Date(ts); return d.getUTCFullYear()+'-'+Strin
 // 분류별 반영 방식 (rebuildActualData 기준)
 const CAT_RULE = {
   tuitionin:'입금액 → 학비 수입',
+  deposit:'입금액 → 학생 보증금 입금', refund:'출금액 → 학생 보증금 출금',
   income:'입금액 → 기타 수입 (적요에 "보증금" 포함 시 보증금으로 분리)',
   salary:'출금액 → 급여', dorm:'출금액 → 기숙사비', transport:'출금액 → 교통비(버스)',
   tax:'출금액 → 세금·보험', teacher:'출금액 → 강사료', office:'출금액 → 임대료',
@@ -1633,7 +1642,7 @@ function summarizeTx(txList, balByMonth, balInfo) {
   txList.forEach(function(t){
     const mm=months[t.month]||(months[t.month]={inc:0,out:0}); mm.inc+=t.inc; mm.out+=t.out;
     const cc=cats[t.cat]||(cats[t.cat]={n:0,inc:0,out:0}); cc.n++; cc.inc+=t.inc; cc.out+=t.out;
-    if(t.cat==='income'||t.cat==='tuitionin'){ if(t.out>0){ignoredOut+=t.out;nIgnored++;} } else if(t.inc>0 && t.cat!=='advance'){ ignoredIn+=t.inc;nIgnored++; }
+    if(t.cat==='income'||t.cat==='tuitionin'||t.cat==='deposit'){ if(t.out>0){ignoredOut+=t.out;nIgnored++;} } else if(t.inc>0 && t.cat!=='advance'){ ignoredIn+=t.inc;nIgnored++; }
   });
   return {months:months, cats:cats, ignoredIn:ignoredIn, ignoredOut:ignoredOut, nIgnored:nIgnored};
 }
@@ -1714,7 +1723,7 @@ function loadStep2(file) {
       const months=Object.keys(S.actualData).filter(m=>S.actualData[m]).length;
       const unk=Object.keys(res.unknown);
       st.style.color=unk.length?'#f59e0b':'#34d399';
-      st.textContent='✅ '+S.transactions.length+'건 집계 완료 — '+months+'개월 반영됨'+(res.txList.some(t=>t.mism)?' · ⚠️ 입출금 방향과 분류가 안 맞는 건 '+res.txList.filter(t=>t.mism).length+'건':'')+(unk.length?' · ⚠️ 알 수 없는 카테고리('+unk.join(', ')+')는 입금은 수입, 출금은 기타지출로 처리':'');
+      st.textContent='✅ '+S.transactions.length+'건 집계 완료 — '+months+'개월 반영됨'+(res.txList.some(t=>t.mism)?' · ⚠️ 입출금 방향과 분류가 안 맞는 건 '+res.txList.filter(t=>t.mism).length+'건(입금→수입, 지급→기타지출로 배분)':'')+(unk.length?' · ⚠️ 알 수 없는 카테고리('+unk.join(', ')+')는 입금은 수입, 출금은 기타지출로 처리':'');
       // step2 카드 테두리 강조
       document.getElementById('step2-card').style.borderColor='#a78bfa';
     } catch(err){ st.style.color='#f87171'; st.textContent='오류: '+err.message; }
@@ -1730,7 +1739,7 @@ function compareLearn(txList) {
     const key = (t.lk || t.key || t.desc || '').toLowerCase();
     if (!key.trim()) return;
     const o = g[key] || (g[key] = { desc: (t.key || t.desc) + (/#d(\\d+)$/.test(t.lk || '') ? ' (' + RegExp.$1 + '일)' : (t.lk && t.lk !== t.key ? ' (25일 외 개인 지급)' : '')), emp: !!t.emp, n: 0, inc: 0, out: 0, cats: {}, known: S.customCategoryMap[key] !== undefined || S.customCategoryMap[key.replace(/#d\\d+$/, '')] !== undefined, prev: null, det: {} });
-    if (o.prev === null) { let p = categorize(t.lk || t.key || t.desc, ''); if (p === 'misc' && t.inc > 0 && t.out === 0) p = 'income'; o.prev = S.customCategoryMap[key] !== undefined ? S.customCategoryMap[key] : p; }
+    if (o.prev === null) { let p = categorize(t.lk || t.key || t.desc, ''); if (p === 'misc' && t.inc > 0 && t.out === 0) p = 'income'; if (p === 'deposit' && t.out > 0) p = 'refund'; o.prev = S.customCategoryMap[key] !== undefined ? S.customCategoryMap[key] : p; }
     const dk = (t.detail || t.desc || '').trim(); o.det[dk] = (o.det[dk] || 0) + 1;
     o.n++; o.inc += t.inc; o.out += t.out; o.cats[t.cat] = (o.cats[t.cat] || 0) + 1;
   });
@@ -1761,14 +1770,14 @@ function renderCompare(cmp, st, txList) {
     const key = (t.lk || t.key || t.desc || '').toLowerCase();
     let inf = cmp.info[key];
     if (t.emp && t.out > 0 && t.day === PAYDAY) inf = { kind: '급여규칙', prev: '-' };
-    if (t.mism) inf = { kind: '방향확인', prev: '-' };
+    if (t.mism) inf = { kind: '방향확인', prev: '입력: ' + lab(t.origCat) };
     if (!inf) inf = { kind: '동일', prev: '-' };
     return { i, t, kind: inf.kind, prev: inf.prev };
   }).sort((a, b) => ord[a.kind] - ord[b.kind] || a.t.month - b.t.month || a.t.day - b.t.day || a.i - b.i);
   const cnt = k => list.filter(r => r.kind === k).length;
   const th = x => \`<th style="padding:4px 6px;background:#252840;color:#94a3b8;text-align:left;position:sticky;top:0">\${x}</th>\`;
   box.innerHTML = \`<div style="margin-top:10px;font-size:12px;font-weight:700;color:#e2e8f0">🔎 건별 분류 내역 (전체 \${list.length}건 · 방향확인 \${cnt('방향확인')} · 확인필요 \${cnt('확인필요')} · 충돌 \${cnt('충돌')} · 변경 \${cnt('변경')} · 신규 \${cnt('신규')})</div>
-    <div style="font-size:10px;color:#94a3b8;margin:3px 0 6px">이 파일의 분류는 기본 데이터로 저장되어 다음 업로드부터 자동 적용됩니다. 확인필요(사람 이름 수취인의 25일 외 지급인데 항목을 모르는 건)와 충돌(같은 항목이 다르게 분류됨)은 저장하지 않았습니다. 확인필요는 엑셀 카테고리 열에 항목을 적어 다시 올려주세요. 방향확인은 입금인데 지출 분류이거나 출금인데 수입 분류인 건으로, 저장하지 않았으니 카테고리를 고쳐 다시 올려주세요.</div>\`
+    <div style="font-size:10px;color:#94a3b8;margin:3px 0 6px">이 파일의 분류는 기본 데이터로 저장되어 다음 업로드부터 자동 적용됩니다. 확인필요(사람 이름 수취인의 25일 외 지급인데 항목을 모르는 건)와 충돌(같은 항목이 다르게 분류됨)은 저장하지 않았습니다. 확인필요는 엑셀 카테고리 열에 항목을 적어 다시 올려주세요. 방향확인은 입금인데 지출 분류이거나 지급인데 수입 분류인 건으로, 금액은 입금→수입, 지급→기타지출로 배분했고 학습은 하지 않았습니다. 카테고리를 고쳐 다시 올려주세요.</div>\`
     + (list.length ? \`<div style="max-height:480px;overflow:auto"><table style="width:100%;font-size:11px;border-collapse:collapse"><thead><tr>\${['구분','기재내용','날짜','금액','기존 분류','확정 분류'].map(th).join('')}</tr></thead><tbody>\`
     + list.map(r => { const t = r.t, isIn = t.inc > 0 && t.out === 0;
       return \`<tr style="border-bottom:1px solid #1e2135"><td style="padding:4px 6px;color:\${color[r.kind]};font-weight:700;white-space:nowrap">\${r.kind}</td><td style="padding:4px 6px;text-align:left">\${t.key || t.desc}</td><td style="padding:4px 6px;text-align:left;white-space:nowrap">\${t.month}월 \${t.day}일</td><td style="padding:4px 6px;text-align:right;color:\${isIn ? '#34d399' : '#f87171'}">\${isIn ? '+' : '-'}\${(t.inc || t.out).toLocaleString()}</td><td style="padding:4px 6px;text-align:left">\${r.prev}</td><td style="padding:4px 6px;text-align:left">\${lab(t.cat)}</td></tr>\`; }).join('')
