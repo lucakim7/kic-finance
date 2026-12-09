@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v11-server-sync
+// build: 20261209-v12-unified-extra
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -274,12 +274,16 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
       <div class="card">
         <div style="font-size:12px;font-weight:700;color:#e2e8f0;margin-bottom:8px">➕ 추가 입력 (수입/지출)</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
-          <select id="ex-month" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px"><option value="1">1월</option><option value="2">2월</option><option value="3">3월</option><option value="4">4월</option><option value="5">5월</option><option value="6">6월</option><option value="7">7월</option><option value="8">8월</option><option value="9">9월</option><option value="10">10월</option><option value="11">11월</option><option value="12">12월</option></select>
-          <select id="ex-type" onchange="updateExCategory()" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px"><option value="income">수입</option><option value="expense">지출</option></select>
+          <label style="font-size:10px;color:#94a3b8">시작월<select id="ex-month" onchange="syncExEnd()" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px;width:100%;margin-top:2px"><option value="1">1월</option><option value="2">2월</option><option value="3">3월</option><option value="4">4월</option><option value="5">5월</option><option value="6">6월</option><option value="7">7월</option><option value="8">8월</option><option value="9">9월</option><option value="10">10월</option><option value="11">11월</option><option value="12">12월</option></select></label>
+          <label style="font-size:10px;color:#94a3b8">종료월 (같으면 1회성)<select id="ex-end" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px;width:100%;margin-top:2px"><option value="1">1월</option><option value="2">2월</option><option value="3">3월</option><option value="4">4월</option><option value="5">5월</option><option value="6">6월</option><option value="7">7월</option><option value="8">8월</option><option value="9">9월</option><option value="10">10월</option><option value="11">11월</option><option value="12">12월</option></select></label>
+          <select id="ex-type" onchange="updateExCategory()" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px;grid-column:1/-1"><option value="income">수입</option><option value="expense">지출</option><option value="rent_end">임대 계약 종료</option><option value="rent_start">임대 계약 시작</option></select>
           <select id="ex-category" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px;grid-column:1/-1"></select>
-          <select id="ex-repeat" onchange="toggleExRepeat()" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px"><option value="once">적용기간: 1회성</option><option value="monthly">적용기간: 연말까지 계속</option><option value="range">적용기간: 기간 지정</option></select>
-          <select id="ex-end" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px;display:none"><option value="1">1월</option><option value="2">2월</option><option value="3">3월</option><option value="4">4월</option><option value="5">5월</option><option value="6">6월</option><option value="7">7월</option><option value="8">8월</option><option value="9">9월</option><option value="10">10월</option><option value="11">11월</option><option value="12">12월</option></select>
           <input id="ex-amount" type="text" inputmode="numeric" placeholder="금액(원)" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px;text-align:right;grid-column:1/-1" oninput="this.value=this.value.replace(/[^0-9]/g,'').replace(/\\B(?=(\\d{3})+(?!\\d))/g,',')">
+          <div id="ex-rent-box" style="display:none;grid-column:1/-1;gap:5px;grid-template-columns:1fr 1fr">
+            <input id="ex-rent-name" placeholder="물건명" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px;grid-column:1/-1">
+            <input id="ex-deposit" type="text" inputmode="numeric" placeholder="보증금(원)" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px;text-align:right" oninput="this.value=this.value.replace(/[^0-9]/g,'').replace(/\\B(?=(\\d{3})+(?!\\d))/g,',')">
+            <input id="ex-monthly" type="text" inputmode="numeric" placeholder="월세(원)" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px;text-align:right" oninput="this.value=this.value.replace(/[^0-9]/g,'').replace(/\\B(?=(\\d{3})+(?!\\d))/g,',')">
+          </div>
           <input id="ex-label" placeholder="메모(선택)" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px;grid-column:1/-1">
         </div>
         <button onclick="addExtra()" style="margin-top:6px;width:100%;background:#3b82f6;color:white;border:none;border-radius:5px;padding:7px;font-size:12px;cursor:pointer;font-weight:600">+ 추가</button>
@@ -293,48 +297,6 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
       <div class="stat-row">
         <div class="stat-card"><div class="label">연간 순현금(예측)</div><div class="value" id="stat-net">-</div></div>
         <div class="stat-card"><div class="label">실적 반영 월</div><div class="value" id="stat-actual-months">-</div></div>
-      </div>
-      </div>
-      <div class="card">
-      <div class="event-panel" style="background:none;border:none;padding:0">
-        <div class="event-panel-title">
-          <span>📌 변동 사항</span>
-          <span id="event-count-badge" style="font-size:10px;color:#64748b"></span>
-        </div>
-        <div class="event-form">
-          <div class="event-form-row">
-            <select id="ev-year" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 8px;font-size:11px"></select>
-            <select id="ev-month" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 8px;font-size:11px">
-              <option value="1">1월</option><option value="2">2월</option><option value="3">3월</option>
-              <option value="4">4월</option><option value="5">5월</option><option value="6">6월</option>
-              <option value="7">7월</option><option value="8">8월</option><option value="9">9월</option>
-              <option value="10">10월</option><option value="11">11월</option><option value="12">12월</option>
-            </select>
-          </div>
-          <select id="ev-type" onchange="toggleEventFields()" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 8px;font-size:11px">
-            <option value="income">💰 일시 수입 (가수금 등)</option>
-            <option value="expense">💸 일시 지출</option>
-            <option value="rent_end">🏠 임대 종료 (월세 중단+보증금 회수)</option>
-            <option value="rent_start">🏢 임대 시작 (신규 월세+보증금 지급)</option>
-          </select>
-          <input id="ev-desc" placeholder="설명 (예: 가수금 입금)" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 8px;font-size:11px">
-          <div id="ev-amount-row" class="event-form-row">
-            <input id="ev-amount" type="text" inputmode="numeric" placeholder="금액(원)" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 8px;font-size:11px"
-              oninput="this.value=this.value.replace(/[^0-9]/g,'').replace(/\\B(?=(\\d{3})+(?!\\d))/g,',')">
-            <div id="ev-extra-row"></div>
-          </div>
-          <div id="ev-rent-row" style="display:none;gap:5px;flex-direction:column">
-            <input id="ev-rent-name" placeholder="물건명" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 8px;font-size:11px">
-            <div class="event-form-row">
-              <input id="ev-deposit" type="text" inputmode="numeric" placeholder="보증금(원)" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 8px;font-size:11px"
-                oninput="this.value=this.value.replace(/[^0-9]/g,'').replace(/\\B(?=(\\d{3})+(?!\\d))/g,',')">
-              <input id="ev-monthly" type="text" inputmode="numeric" placeholder="월세(원)" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 8px;font-size:11px"
-                oninput="this.value=this.value.replace(/[^0-9]/g,'').replace(/\\B(?=(\\d{3})+(?!\\d))/g,',')">
-            </div>
-          </div>
-          <button class="btn-add-event" onclick="addEvent()">+ 이벤트 추가</button>
-        </div>
-        <div id="event-list" class="event-list"></div>
       </div>
       </div>
     </div>
@@ -692,78 +654,14 @@ const CATEGORIES = {
   misc:     { label: '기타지출', keywords: '' },
 };
 
-function initEventYearSelect() {
-  const sel = document.getElementById('ev-year');
-  if (!sel) return;
-  sel.innerHTML = '';
-  for (let y = THIS_YEAR; y <= THIS_YEAR + 3; y++) {
-    const opt = document.createElement('option');
-    opt.value = y; opt.textContent = y + '년';
-    sel.appendChild(opt);
-  }
-}
-
-function toggleEventFields() {
-  const type = document.getElementById('ev-type').value;
-  const isRent = type === 'rent_end' || type === 'rent_start';
-  document.getElementById('ev-amount-row').style.display = isRent ? 'none' : 'grid';
-  document.getElementById('ev-rent-row').style.display = isRent ? 'flex' : 'none';
-}
-
-function addEvent() {
-  const year = parseInt(document.getElementById('ev-year').value);
-  const month = parseInt(document.getElementById('ev-month').value);
-  const type = document.getElementById('ev-type').value;
-  const desc = document.getElementById('ev-desc').value.trim();
-  const isRent = type === 'rent_end' || type === 'rent_start';
-  let effects = {};
-  if (isRent) {
-    const name = document.getElementById('ev-rent-name').value.trim() || '물건';
-    const deposit = parseComma(document.getElementById('ev-deposit').value);
-    const monthly = parseComma(document.getElementById('ev-monthly').value);
-    effects = { name, deposit, monthly };
-    if (!deposit && !monthly) { alert('보증금 또는 월세를 입력해주세요.'); return; }
-  } else {
-    const amount = parseComma(document.getElementById('ev-amount').value);
-    if (!amount) { alert('금액을 입력해주세요.'); return; }
-    effects = { amount };
-  }
-  S.events.push({ year, month, type, description: desc, effects });
-  renderEventList(); render();
-  document.getElementById('ev-desc').value = '';
-  document.getElementById('ev-amount').value = '';
-  document.getElementById('ev-deposit').value = '';
-  document.getElementById('ev-monthly').value = '';
-  document.getElementById('ev-rent-name').value = '';
-}
+function initEventYearSelect() {}
 
 function removeEvent(idx) {
   S.events.splice(idx, 1);
   renderEventList(); render();
 }
 
-function renderEventList() {
-  const list = document.getElementById('event-list');
-  const badge = document.getElementById('event-count-badge');
-  if (!list) return;
-  if (badge) badge.textContent = S.events.length > 0 ? \`(\${S.events.length}개)\` : '';
-  if (!S.events.length) { list.innerHTML = '<div style="font-size:11px;color:#3d4166;text-align:center;padding:8px">등록된 이벤트 없음</div>'; return; }
-  list.innerHTML = S.events.map((ev, i) => {
-    const typeMap = { income:'badge-income', expense:'badge-expense', rent_end:'badge-property', rent_start:'badge-property' };
-    const labelMap = { income:'일시수입', expense:'일시지출', rent_end:'임대종료', rent_start:'임대시작' };
-    let subText = '';
-    if (ev.type === 'income' || ev.type === 'expense') subText = \`\${(ev.effects.amount||0).toLocaleString()}원\`;
-    else subText = \`보증금 \${(ev.effects.deposit||0).toLocaleString()}원 / 월세 \${(ev.effects.monthly||0).toLocaleString()}원\`;
-    const stl = isSettledYM(ev.year, ev.month);
-    return \`<div class="event-item"\${stl?' style="opacity:.55"':''}>
-      <div class="event-item-info">
-        <div class="event-item-title">\${ev.year}년 \${ev.month}월 &nbsp;<span class="event-item-badge \${typeMap[ev.type]}">\${labelMap[ev.type]}</span></div>
-        <div class="event-item-sub"\${stl?' style="text-decoration:line-through"':''}>\${ev.description || subText} · \${subText}</div>\${stl?'<div style="font-size:10px;color:#f87171">취소 표시: 정산 완료된 달이라 반영되지 않음</div>':''}
-      </div>
-      <button class="btn-del-event" onclick="removeEvent(\${i})">삭제</button>
-    </div>\`;
-  }).join('');
-}
+function renderEventList() { renderExtraList(); }
 
 const isSettledYM = (y, m) => y === 2026 && !!S.settledMonths[m];
 function getEventEffects(year, month) {
@@ -1296,35 +1194,48 @@ function exCatLabel(e) {
   const d = (e.type === 'income' ? getIncRowDefs() : getExpRowDefs()).find(x => x.id === id);
   return d ? d.label : (e.category || id);
 }
+function syncExEnd() {
+  const m = parseInt(document.getElementById('ex-month').value), en = document.getElementById('ex-end');
+  if (parseInt(en.value) < m) en.value = String(m);
+}
 function updateExCategory() {
   const t = document.getElementById('ex-type'); const s = document.getElementById('ex-category');
   if (!t || !s) return;
+  const rent = t.value === 'rent_end' || t.value === 'rent_start';
+  s.style.display = rent ? 'none' : '';
+  document.getElementById('ex-amount').style.display = rent ? 'none' : '';
+  document.getElementById('ex-rent-box').style.display = rent ? 'grid' : 'none';
+  if (rent) return;
   const keep = s.value;
   const defs = t.value === 'income' ? getIncRowDefs() : getExpRowDefs();
   s.innerHTML = defs.map(d=>\`<option value="\${d.id}">\${d.label}</option>\`).join('');
   if (defs.some(d => d.id === keep)) s.value = keep;
 }
-function toggleExRepeat() {
-  const r = document.getElementById('ex-repeat').value, en = document.getElementById('ex-end');
-  en.style.display = r === 'range' ? '' : 'none';
-  if (r === 'range') en.value = String(Math.max(parseInt(document.getElementById('ex-month').value), parseInt(en.value) || 1));
-}
 function addExtra() {
   const month = parseInt(document.getElementById('ex-month').value);
+  const endMonth = parseInt(document.getElementById('ex-end').value);
   const type = document.getElementById('ex-type').value;
-  const catId = document.getElementById('ex-category').value;
-  const amount = parseComma(document.getElementById('ex-amount').value);
   const label = document.getElementById('ex-label').value.trim();
-  const repeat = document.getElementById('ex-repeat').value;
-  let endMonth = repeat === 'range' ? parseInt(document.getElementById('ex-end').value) : (repeat === 'monthly' ? 12 : month);
+  if (endMonth < month) { alert('종료월은 시작월보다 빠를 수 없습니다.'); return; }
+  const rent = type === 'rent_end' || type === 'rent_start';
+  if (rent) {
+    const name = document.getElementById('ex-rent-name').value.trim() || '물건';
+    const deposit = parseComma(document.getElementById('ex-deposit').value);
+    const monthly = parseComma(document.getElementById('ex-monthly').value);
+    if (!deposit && !monthly) { alert('보증금 또는 월세를 입력해주세요.'); return; }
+    S.events.push({ year: S.viewYear, month, type, description: label, effects: { name, deposit, monthly } });
+    ['ex-rent-name','ex-deposit','ex-monthly','ex-label'].forEach(id => document.getElementById(id).value = '');
+    saveData(); render(); return;
+  }
   if (S.viewYear === 2026 && S.settledMonths[month]) {
     alert(\`⚠️ \${S.viewYear}년 \${month}월은 정산 마감된 월입니다.\\n정산 완료된 월에는 추가 입력할 수 없습니다.\`);
     return;
   }
+  const amount = parseComma(document.getElementById('ex-amount').value);
   if (!amount) { alert('금액을 입력해주세요.'); return; }
-  if (endMonth < month) { alert('종료월은 시작월보다 빠를 수 없습니다.'); return; }
+  const catId = document.getElementById('ex-category').value;
   const def = (type === 'income' ? getIncRowDefs() : getExpRowDefs()).find(x => x.id === catId);
-  S.extraEntries.push({year: S.viewYear, month, type, catId, category: def ? def.label : catId, amount, label, repeat, endMonth});
+  S.extraEntries.push({year: S.viewYear, month, type, catId, category: def ? def.label : catId, amount, label, repeat: endMonth === month ? 'once' : 'range', endMonth});
   document.getElementById('ex-amount').value = '';
   document.getElementById('ex-label').value = '';
   saveData(); render();
@@ -1337,16 +1248,19 @@ function renderExtraList() {
   const list = document.getElementById('extra-list');
   if (!list) return;
   updateExCategory();
-  const yearEntries = S.extraEntries.map((e, i) => ({...e, _idx: i})).filter(e => e.year === S.viewYear).sort((a,b) => a.month - b.month);
-  if (!yearEntries.length) { list.innerHTML = '<div style="color:#64748b;text-align:center;padding:10px;font-size:11px">추가 입력 없음</div>'; return; }
-  list.innerHTML = yearEntries.map(e => {
-    const inc = e.type === 'income', e2 = exEndMonth(e);
-    const per = e.repeat === 'monthly' ? \`\${e.month}월~12월 계속\` : e.repeat === 'range' ? \`\${e.month}월~\${e2}월\` : \`\${e.month}월 1회\`;
-    return \`<div style="display:flex;align-items:center;gap:6px;padding:6px 0;border-top:1px solid #1e2135;font-size:11px">
-      <div style="flex:1;min-width:0"><div><span style="color:\${inc?'#34d399':'#f87171'};font-weight:700">\${inc?'수입':'지출'}</span> \${exCatLabel(e)} <b style="color:#e2e8f0">\${e.amount.toLocaleString()}</b></div>
-      <div style="color:#94a3b8;font-size:10px">\${per}\${e.label?' · '+e.label:''}</div></div>
-      <button onclick="removeExtra(\${e._idx})" style="background:#7f1d1d;border:1px solid #991b1b;color:#fca5a5;border-radius:4px;padding:2px 8px;font-size:10px;cursor:pointer;flex:none">삭제</button></div>\`;
-  }).join('');
+  const period = e => { const e2 = exEndMonth(e); return e.repeat === 'monthly' ? \`\${e.month}월~12월\` : e2 === e.month ? \`\${e.month}월 1회\` : \`\${e.month}월~\${e2}월\`; };
+  const items = [];
+  S.extraEntries.forEach((e, i) => { if (e.year === S.viewYear) items.push({ m: e.month, html: row(e.type === 'income' ? '#34d399' : '#f87171', e.type === 'income' ? '수입' : '지출', \`\${exCatLabel(e)} <b style="color:#e2e8f0">\${e.amount.toLocaleString()}</b>\`, period(e) + (e.label ? ' · ' + e.label : ''), \`removeExtra(\${i})\`, false) }); });
+  S.events.forEach((ev, i) => { if (ev.year === S.viewYear && (ev.type === 'rent_end' || ev.type === 'rent_start')) { const x = ev.effects || {}, stl = isSettledYM(ev.year, ev.month);
+    items.push({ m: ev.month, html: row('#a78bfa', ev.type === 'rent_end' ? '임대종료' : '임대시작', \`\${x.name || '물건'} 보증금 \${(x.deposit||0).toLocaleString()} / 월세 \${(x.monthly||0).toLocaleString()}\`, \`\${ev.month}월\` + (ev.description ? ' · ' + ev.description : '') + (stl ? ' · 취소(정산완료, 미반영)' : ''), \`removeEvent(\${i})\`, stl) }); } });
+  function row(color, tag, main, sub, del, cancel) {
+    return \`<div style="display:flex;align-items:center;gap:6px;padding:6px 0;border-top:1px solid #1e2135;font-size:11px\${cancel?';opacity:.55':''}">
+      <div style="flex:1;min-width:0"><div\${cancel?' style="text-decoration:line-through"':''}><span style="color:\${color};font-weight:700">\${tag}</span> \${main}</div>
+      <div style="color:#94a3b8;font-size:10px">\${sub}</div></div>
+      <button onclick="\${del}" style="background:#7f1d1d;border:1px solid #991b1b;color:#fca5a5;border-radius:4px;padding:2px 8px;font-size:10px;cursor:pointer;flex:none">삭제</button></div>\`;
+  }
+  if (!items.length) { list.innerHTML = '<div style="color:#64748b;text-align:center;padding:10px;font-size:11px">추가 입력 없음</div>'; return; }
+  list.innerHTML = items.sort((a, b) => a.m - b.m).map(x => x.html).join('');
 }
 
 function renderFixedCost() {
@@ -2185,6 +2099,7 @@ const _origRenderRealestate = renderRealestate;
 renderRealestate = function() { _origRenderRealestate(); saveData(); };
 
 loadData();
+(function(){ const keep=[]; S.events.forEach(ev=>{ if(ev.type==='income'||ev.type==='expense'){ const inc=ev.type==='income'; S.extraEntries.push({year:ev.year,month:ev.month,type:ev.type,catId:inc?'other':'misc',category:inc?'기타 수입':'기타 지출',amount:(ev.effects&&ev.effects.amount)||0,label:ev.description||'',repeat:'once',endMonth:ev.month}); } else keep.push(ev); }); S.events=keep; })();
 applySavedGrades();
 initEventYearSelect();
 renderFixedCost();
