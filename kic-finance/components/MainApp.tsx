@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v49-tax
+// build: 20261209-v50-hidesame
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -1661,7 +1661,7 @@ function renderCompare(cmp, st, txList) {
   const lab = k => (CATEGORIES[k] && CATEGORIES[k].label) || k;
   const color = { '방향확인': '#ef4444', '확인필요': '#fb923c', '충돌': '#f87171', '변경': '#fbbf24', '신규': '#38bdf8', '동일': '#64748b' };
   const ord = { '방향확인': 0, '확인필요': 1, '충돌': 2, '변경': 3, '신규': 4, '동일': 5 };
-  const list = (txList || []).map(function(t, i){
+  let list = (txList || []).map(function(t, i){
     const key = (t.lk || t.key || t.desc || '').toLowerCase();
     let inf = cmp.info[key];
     if (t.ask) inf = { kind: '확인필요', prev: '-' };
@@ -1669,14 +1669,16 @@ function renderCompare(cmp, st, txList) {
     if (!inf) inf = { kind: '동일', prev: '-' };
     return { i, t, kind: inf.kind, prev: inf.prev };
   }).sort((a, b) => ord[a.kind] - ord[b.kind] || a.t.month - b.t.month || a.t.day - b.t.day || a.i - b.i);
+  const allN = list.length;
+  list = list.filter(r => r.kind !== '동일'); // 기존에 처리한 내역은 숨김
   const cnt = k => list.filter(r => r.kind === k).length;
   const th = x => \`<th style="padding:4px 6px;background:#252840;color:#94a3b8;text-align:left;position:sticky;top:0">\${x}</th>\`;
-  box.innerHTML = \`<div style="margin-top:10px;font-size:12px;font-weight:700;color:#e2e8f0">🔎 건별 분류 내역 (전체 \${list.length}건 · 방향확인 \${cnt('방향확인')} · 확인필요 \${cnt('확인필요')} · 충돌 \${cnt('충돌')} · 변경 \${cnt('변경')} · 신규 \${cnt('신규')})</div>
+  box.innerHTML = \`<div style="margin-top:10px;font-size:12px;font-weight:700;color:#e2e8f0">🔎 건별 분류 내역 (확인 대상 \${list.length}건 · 기존 처리 \${allN - list.length}건 숨김 · 방향확인 \${cnt('방향확인')} · 확인필요 \${cnt('확인필요')} · 충돌 \${cnt('충돌')} · 변경 \${cnt('변경')} · 신규 \${cnt('신규')})</div>
     <div style="font-size:10px;color:#94a3b8;margin:3px 0 6px">이 파일의 분류는 기본 데이터로 저장되어 다음 업로드부터 자동 적용됩니다. 확인필요(카테고리가 비어 있거나 알 수 없는 건, 사람 이름 수취인에게 지급했는데 아직 학습된 항목이 없는 건 — 확정 분류 칸에 제 의견을 적었으니 확인 후 엑셀 카테고리 열에 적어 다시 올려주세요)와 충돌(같은 항목이 다르게 분류됨)은 저장하지 않았습니다. 확인필요는 엑셀 카테고리 열에 항목을 적어 다시 올려주세요. 방향확인은 입금인데 지출 분류이거나 지급인데 수입 분류인 건으로, 금액은 입금→수입, 지급→기타지출로 배분했고 학습은 하지 않았습니다. 카테고리를 고쳐 다시 올려주세요.</div>\`
     + (list.length ? \`<div style="max-height:78vh;overflow:auto"><table style="width:100%;font-size:11px;border-collapse:collapse"><thead><tr>\${['구분','기재내용','날짜','금액','기존 분류','확정 분류'].map(th).join('')}</tr></thead><tbody>\`
     + list.map(r => { const t = r.t, isIn = t.inc > 0 && t.out === 0;
       return \`<tr style="border-bottom:1px solid #1e2135"><td style="padding:4px 6px;color:\${color[r.kind]};font-weight:700;white-space:nowrap">\${r.kind}</td><td style="padding:4px 6px;text-align:left">\${t.key || t.desc}</td><td style="padding:4px 6px;text-align:left;white-space:nowrap">\${t.month}월 \${t.day}일</td><td style="padding:4px 6px;text-align:right;color:\${isIn ? '#34d399' : '#f87171'}">\${isIn ? '+' : '-'}\${(t.inc || t.out).toLocaleString()}</td><td style="padding:4px 6px;text-align:left">\${r.prev}</td><td style="padding:4px 6px;text-align:left">\${t.ask ? '<span style="color:#fb923c">의견: ' + lab(t.sug) + ' (확인 필요)</span>' : lab(t.cat)}</td></tr>\`; }).join('')
-    + \`</tbody></table></div>\` : '<div style="color:#64748b;font-size:11px">내역이 없습니다.</div>');
+    + \`</tbody></table></div>\` : '<div style="color:#34d399;font-size:12px;padding:8px 0">✅ 확인할 내역이 없습니다. 모두 기존에 처리한 내역과 같습니다.</div>');
 }
 
 function parseNum(v){
