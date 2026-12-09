@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v51-dormlink
+// build: 20261209-v52-propsave
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -402,7 +402,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
       <div class="cost-card">
         <div class="card-title">📌 기타 고정비</div>
         <div class="cost-row">
-          <span style="color:#94a3b8;font-size:12px">사무실 임대료</span>
+          <span style="color:#94a3b8;font-size:12px">사무실 임대료 <span style="font-size:10px;color:#475569">(월세+관리비)</span></span>
           <div style="display:flex;align-items:center"><span id="fc-office-display" style="width:140px;background:#1a1d2e;border:1px solid #2d3148;border-radius:6px;color:#94a3b8;padding:5px 8px;text-align:right;font-size:13px;display:inline-block">0</span><span class="cost-unit">원/월</span></div>
         </div>
         <div class="cost-row">
@@ -426,19 +426,13 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
 
     <div class="cost-card" style="margin-top:16px">
       <div class="card-title">🏢 부동산 현황 <span style="font-size:11px;color:#64748b">(월세·보증금 입력)</span></div>
-      <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:12px">
-        <thead><tr>
-          <th style="background:#252840;color:#94a3b8;padding:7px 10px;text-align:left;border-bottom:1px solid #3d4166">물건명</th>
-          <th style="background:#252840;color:#94a3b8;padding:7px 10px;text-align:center;border-bottom:1px solid #3d4166">유형</th>
-          <th style="background:#252840;color:#94a3b8;padding:7px 10px;text-align:right;border-bottom:1px solid #3d4166">보증금 (원)</th>
-          <th style="background:#252840;color:#94a3b8;padding:7px 10px;text-align:right;border-bottom:1px solid #3d4166">월세 (원/월)</th>
-          <th style="background:#252840;color:#94a3b8;padding:7px 10px;text-align:right;border-bottom:1px solid #3d4166">관리비 (원/월)</th>
-          <th style="background:#252840;color:#94a3b8;padding:7px 10px;text-align:center;border-bottom:1px solid #3d4166">삭제</th>
+      <table style="width:auto;border-collapse:collapse;font-size:12px;margin-bottom:12px">
+        <thead><tr><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">물건명</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:center;border-bottom:1px solid #3d4166">유형</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:right;border-bottom:1px solid #3d4166">보증금 (원)</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:right;border-bottom:1px solid #3d4166">월세 (원/월)</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:right;border-bottom:1px solid #3d4166">관리비 (원/월)</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:right;border-bottom:1px solid #3d4166">월세+관리비</th><th style="background:#252840;color:#94a3b8;padding:7px 3px 7px 14px;text-align:center;border-bottom:1px solid #3d4166">삭제</th>
         </tr></thead>
         <tbody id="re-tbody"></tbody>
       </table>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
-        <button onclick="addProperty()" style="padding:7px 16px;background:#3b82f6;color:white;border:none;border-radius:6px;font-size:12px;cursor:pointer">+ 부동산 추가</button>
+        <div><button onclick="addProperty()" style="padding:7px 16px;background:#3b82f6;color:white;border:none;border-radius:6px;font-size:12px;cursor:pointer">+ 부동산 추가</button> <button id="re-save-btn" onclick="saveProperties()" style="padding:7px 16px;background:#10b981;color:white;border:none;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;margin-left:6px">💾 저장</button></div>
         <div id="re-total" style="font-size:12px;color:#94a3b8"></div>
       </div>
     </div>
@@ -523,6 +517,8 @@ function bakedActual() { return {
     11:{income:0,ann:0,dep:0,short:0,other:0,salary:15000000,tax:4000000,promo:0,teacher:4608990,office:12928443,dorm:13938930,tuition:52000000,dormfee:8360000,meals:3900000,event:0,bus:1760000,card:0,car:3000000,misc:3500000,refund:0,advance:4000000,total_exp:126996363,bal:191864281},
     12:{income:0,ann:0,dep:0,short:0,other:0,salary:15000000,tax:4000000,promo:0,teacher:4608990,office:12928443,dorm:13938930,tuition:0,dormfee:0,meals:3900000,event:0,bus:1760000,card:0,car:3000000,misc:3500000,refund:0,advance:4000000,total_exp:66636363,bal:125227918},
 }; }
+const propAmt = p => (parseInt(p.monthly_rent)||0) + (parseInt(p.maintenance)||0); // 월세+관리비 합계
+const propSum = (list, type) => list.filter(p => !type || (p.type||'office') === type).reduce((s,p)=>s+propAmt(p),0);
 const S = {
   startBalance: 235523832,
   viewYear: THIS_YEAR,
@@ -690,7 +686,7 @@ function calc() {
   }
   function getFixedCost(m) {
     const hasT=(m>=3&&m<=7)||(m>=9&&m<=12);
-    const totalRent = S.properties.reduce((s,p)=>s+(parseInt(p.monthly_rent)||0),0);
+    const totalRent = propSum(S.properties);
     const rentAdj = getRentAdjustment(S.viewYear, m);
     return c.salary.val+c.bus.val+c.car.val+c.tax.val+(totalRent+rentAdj)+c.meals.val+c.misc.val+(hasT?c.teacher.val:0);
   }
@@ -732,8 +728,8 @@ function calc() {
       const extraInc = ensureEIA(m).reduce((s,x)=>s+(x.amount||0),0);
       rowInc=inc.total + rowEventInc + extraInc; rowDep=inc.dep; rowAnn=inc.ann;
       const rentAdj = getRentAdjustment(S.viewYear, m);
-      const officeRentCalc = S.properties.filter(p=>(p.type||'office')==='office').reduce((s,p)=>s+(parseInt(p.monthly_rent)||0),0);
-      const dormRentCalc = S.properties.filter(p=>(p.type||'office')==='dorm').reduce((s,p)=>s+(parseInt(p.monthly_rent)||0),0);
+      const officeRentCalc = propSum(S.properties,'office');
+      const dormRentCalc = propSum(S.properties,'dorm');
       rowSalary=c.salary.val; rowDorm=dormRentCalc;
       rowTax=c.tax.val; rowTeacher=hasTeacher?c.teacher.val:0;
       rowOffice=officeRentCalc+rentAdj; rowMeals=c.meals.val;
@@ -796,7 +792,7 @@ function totalActive() {
 }
 function bepInfo() {
   const c=S.costs, t=S.tuition;
-  const rentTotal=S.properties.reduce((s,p)=>s+(parseInt(p.monthly_rent)||0),0);
+  const rentTotal=propSum(S.properties);
   const fixedAnnual=(c.salary.val+c.bus.val+c.car.val+c.tax.val+rentTotal+c.meals.val+c.misc.val)*12+c.teacher.val*10;
   const perStudent=t.annual_fee.val-t.regular.val*4;
   return { fixedAnnual, perStudent, bep: Math.ceil(fixedAnnual/perStudent) };
@@ -1254,10 +1250,8 @@ function renderFixedCost() {
     const el=document.getElementById('fc-'+k+'-wrap');
     if(el) el.innerHTML=numInp(S.costs[k].val, INP_STYLE,'',\`setCost('\${k}',parseComma(this.value))\`);
   });
-  const officeRentFC = S.properties.filter(p=>(p.type||'office')==='office').reduce((s,p)=>s+(parseInt(p.monthly_rent)||0),0);
-  const dormRentFC = S.properties.filter(p=>(p.type||'office')==='dorm').reduce((s,p)=>s+(parseInt(p.monthly_rent)||0),0);
-  const maintFC = S.properties.reduce((s,p)=>s+(parseInt(p.maintenance)||0),0);
-  const officeTotalFC = officeRentFC + maintFC;
+  const dormRentFC = propSum(S.properties,'dorm');
+  const officeTotalFC = propSum(S.properties,'office');
   const offEl=document.getElementById('fc-office-display');
   if(offEl) offEl.textContent=officeTotalFC.toLocaleString();
 
@@ -1267,10 +1261,8 @@ function renderFixedCost() {
     pcEl.innerHTML = \`
       <div class="cost-row"><span style="color:#94a3b8;font-size:12px">\${S.tuition.regular.label}</span>
         <div style="display:flex;align-items:center">\${numInp(S.tuition.regular.val,INP_STYLE,'',\`setTuition('regular',parseComma(this.value))\`)}<span class="cost-unit">\${S.tuition.regular.unit}</span></div></div>
-      <div class="cost-row"><span style="color:#94a3b8;font-size:12px">외부 기숙사비 <span style="font-size:10px;color:#475569">(부동산 '기숙사' 월세 합계)</span></span>
-        <div style="display:flex;align-items:center"><span id="fc-dorm-display" style="\${DISP_STYLE}">\${dormRentFC.toLocaleString()}</span><span class="cost-unit">원/월</span></div></div>
-      <div class="cost-row"><span style="color:#94a3b8;font-size:12px">관리비 <span style="font-size:10px;color:#475569">(부동산 관리비 합계)</span></span>
-        <div style="display:flex;align-items:center"><span id="fc-maint-display" style="\${DISP_STYLE}">\${maintFC.toLocaleString()}</span><span class="cost-unit">원/월</span></div></div>
+      <div class="cost-row"><span style="color:#94a3b8;font-size:12px">외부 기숙사비 <span style="font-size:10px;color:#475569">(부동산 '기숙사' 월세+관리비 합계)</span></span>
+        <div style="display:flex;align-items:center"><span style="\${DISP_STYLE}">\${dormRentFC.toLocaleString()}</span><span class="cost-unit">원/월</span></div></div>
       <div class="cost-row"><span style="color:#94a3b8;font-size:12px">급식비</span>
         <div style="display:flex;align-items:center">\${numInp(S.costs.meals.val,INP_STYLE,'',\`setCost('meals',parseComma(this.value))\`)}<span class="cost-unit">원/월</span></div></div>
       <div class="cost-row"><span style="color:#94a3b8;font-size:12px">통학버스비</span>
@@ -1823,35 +1815,44 @@ function setTuition(k,v){S.tuition[k].val=parseComma(v); render();}
 function renderRealestate() {
   const tbody = document.getElementById('re-tbody');
   if (!tbody) return;
+  const P = S.propDraft || (S.propDraft = JSON.parse(JSON.stringify(S.properties)));
   const typeColors = {office:'#60a5fa', dorm:'#fbbf24', other:'#94a3b8'};
   const typeLabels = {office:'사무실', dorm:'기숙사', other:'기타'};
-  tbody.innerHTML = S.properties.map((p, i) => {
+  const inp = 'background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:4px 6px;font-size:12px';
+  tbody.innerHTML = P.map((p, i) => {
     const ptype = p.type||'office';
-    const typeSelect = \`<select style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:\${typeColors[ptype]};padding:4px 6px;font-size:12px;width:72px" onchange="S.properties[\${i}].type=this.value;renderRealestate();render()">\${['office','dorm','other'].map(t=>\`<option value="\${t}"\${ptype===t?' selected':''}>\${typeLabels[t]}</option>\`).join('')}</select>\`;
+    const typeSelect = \`<select style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:\${typeColors[ptype]};padding:4px 6px;font-size:12px;width:72px" onchange="S.propDraft[\${i}].type=this.value;renderRealestate()">\${['office','dorm','other'].map(t=>\`<option value="\${t}"\${ptype===t?' selected':''}>\${typeLabels[t]}</option>\`).join('')}</select>\`;
     return \`<tr style="border-bottom:1px solid #1e2135">
-      <td style="padding:5px 8px"><input style="width:120px;background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:4px 8px;font-size:12px" value="\${p.name}" onchange="S.properties[\${i}].name=this.value;renderRealestate()"></td>
-      <td style="padding:5px 8px;text-align:center">\${typeSelect}</td>
-      <td style="padding:5px 8px;text-align:right">\${numInp(p.deposit,'width:90px;background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:4px 8px;text-align:right;font-size:12px','0',\`S.properties[\${i}].deposit=parseComma(this.value);renderRealestate();render()\`)}</td>
-      <td style="padding:5px 8px;text-align:right">\${numInp(p.monthly_rent,'width:90px;background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:4px 8px;text-align:right;font-size:12px','0',\`S.properties[\${i}].monthly_rent=parseComma(this.value);renderRealestate();render()\`)}</td>
-      <td style="padding:5px 8px;text-align:right">\${numInp(p.maintenance,'width:90px;background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:4px 8px;text-align:right;font-size:12px','0',\`S.properties[\${i}].maintenance=parseComma(this.value);renderRealestate();render()\`)}</td>
-      <td style="padding:5px 8px;text-align:center"><button onclick="removeProperty(\${i})" style="background:#7f1d1d;border:1px solid #991b1b;color:#fca5a5;border-radius:5px;padding:3px 10px;font-size:11px;cursor:pointer">삭제</button></td>
+      <td style="padding:5px 3px"><input style="width:120px;\${inp}" value="\${p.name}" onchange="S.propDraft[\${i}].name=this.value;renderRealestate()"></td>
+      <td style="padding:5px 3px;text-align:center">\${typeSelect}</td>
+      <td style="padding:5px 3px;text-align:right">\${numInp(p.deposit,'width:90px;text-align:right;'+inp,'0',\`S.propDraft[\${i}].deposit=parseComma(this.value);renderRealestate()\`)}</td>
+      <td style="padding:5px 3px;text-align:right">\${numInp(p.monthly_rent,'width:90px;text-align:right;'+inp,'0',\`S.propDraft[\${i}].monthly_rent=parseComma(this.value);renderRealestate()\`)}</td>
+      <td style="padding:5px 3px;text-align:right">\${numInp(p.maintenance,'width:90px;text-align:right;'+inp,'0',\`S.propDraft[\${i}].maintenance=parseComma(this.value);renderRealestate()\`)}</td>
+      <td style="padding:5px 3px;text-align:right;color:#e2e8f0;font-weight:600;width:96px">\${propAmt(p).toLocaleString()}</td>
+      <td style="padding:5px 3px 5px 14px;text-align:center"><button onclick="removeProperty(\${i})" style="background:#7f1d1d;border:1px solid #991b1b;color:#fca5a5;border-radius:5px;padding:3px 10px;font-size:11px;cursor:pointer">삭제</button></td>
     </tr>\`;
   }).join('');
-  const totDep = S.properties.reduce((s,p)=>s+(parseInt(p.deposit)||0), 0);
-  const offRent2 = S.properties.filter(p=>(p.type||'office')==='office').reduce((s,p)=>s+(parseInt(p.monthly_rent)||0),0);
-  const domRent2 = S.properties.filter(p=>(p.type||'office')==='dorm').reduce((s,p)=>s+(parseInt(p.monthly_rent)||0),0);
-  const othRent2 = S.properties.filter(p=>(p.type||'office')==='other').reduce((s,p)=>s+(parseInt(p.monthly_rent)||0),0);
+  const totDep = P.reduce((s,p)=>s+(parseInt(p.deposit)||0), 0);
+  const dirty = JSON.stringify(P) !== JSON.stringify(S.properties);
   const el = document.getElementById('re-total');
-  if (el) el.innerHTML = \`보증금 <b style="color:#60a5fa">\${totDep.toLocaleString()}만원</b> &nbsp;│&nbsp; 사무실 <b style="color:#60a5fa">\${offRent2.toLocaleString()}만원</b> │ 기숙사 <b style="color:#fbbf24">\${domRent2.toLocaleString()}만원</b> │ 기타 <b style="color:#94a3b8">\${othRent2.toLocaleString()}만원</b> /월\`;
-  const offEl=document.getElementById('fc-office-display');
-  if(offEl) offEl.textContent=offRent2.toLocaleString();
-  // 위쪽 외부 기숙사비·관리비 표시도 부동산 현황 값으로 즉시 갱신
-  const dEl=document.getElementById('fc-dorm-display'); if(dEl) dEl.textContent=domRent2.toLocaleString();
-  const mEl=document.getElementById('fc-maint-display'); if(mEl) mEl.textContent=S.properties.reduce((x,p)=>x+(parseInt(p.maintenance)||0),0).toLocaleString();
+  if (el) el.innerHTML = \`보증금 <b style="color:#60a5fa">\${totDep.toLocaleString()}원</b> &nbsp;│&nbsp; 사무실 <b style="color:#60a5fa">\${propSum(P,'office').toLocaleString()}원</b> │ 기숙사 <b style="color:#fbbf24">\${propSum(P,'dorm').toLocaleString()}원</b> │ 기타 <b style="color:#94a3b8">\${propSum(P,'other').toLocaleString()}원</b> /월 (월세+관리비)\` + (dirty ? ' &nbsp;<b style="color:#fbbf24">· 저장하지 않은 변경이 있습니다</b>' : '');
+}
+
+function saveProperties() {
+  S.properties = JSON.parse(JSON.stringify(S.propDraft || S.properties));
+  S.propDraft = null;
+  render(); renderFixedCost();
+  const b = document.getElementById('re-save-btn');
+  if (b) { const t = b.textContent; b.textContent = '✅ 저장되었습니다'; setTimeout(function(){ b.textContent = t; }, 1500); }
 }
 
 function addProperty() {
-  S.properties.push({name:'', deposit:0, monthly_rent:0, maintenance:0});
+  renderRealestate();
+  S.propDraft.push({name:'', type:'office', deposit:0, monthly_rent:0, maintenance:0});
+  renderRealestate();
+}
+function removeProperty(i) {
+  S.propDraft.splice(i, 1);
   renderRealestate();
 }
 function removeProperty(i) {
@@ -1974,6 +1975,7 @@ function loadData() {
       if (hasNew) S.customIncRows = d.customIncRows;
     }
     syncCategories();
+    S.propDraft = null;
     if (d.properties) S.properties = d.properties.map(p=>({
       type:'office', ...p,
       monthly_rent: mig(parseInt(p.monthly_rent)||0),
