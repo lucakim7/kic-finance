@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v21-dayrule
+// build: 20261209-v22-alias
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -1473,6 +1473,8 @@ function isPersonPay(detail, desc, key, out) {
   const nm = String(detail || desc || '').trim();
   return out > 0 && /^[가-힣]{2,4}$/.test(nm) && !ORG_WORDS.test(nm) && categorize(nm, '') === 'misc';
 }
+// 엑셀 카테고리 열에 현금흐름표 이름으로 적힌 경우도 인식 (공백 제거 후 비교)
+const CAT_ALIAS = { '외부기숙사비':'dorm','외부기숙사임대료':'dorm','외부기숙사':'dorm','외부':'dorm','통학버스비':'transport','통학버스':'transport','법인차량':'transport','법인차량비':'transport','법인카드':'misc','사무실임대료':'office','기타수입':'income','기타지출':'misc','행사비':'misc','홍보':'misc','홍보및행사비':'misc','홍보및출장비':'misc','행사비및문화체험':'misc','가수금출금':'advance','가수금입금':'advance','가수금지출':'advance','가수금수입':'advance','급식비':'meals','급식':'meals','세금및보험료':'tax','세금보험':'tax','한국어강사료':'teacher','학비(수업료,운영지원비)':'tuition','직원급여':'salary','학생보증금입금':'income','학생보증금출금':'income','보증금':'income' };
 function extractTx(rows) {
   let headerIdx=-1, colDate=-1, colDesc=-1, colDetail=-1, colOut=-1, colIn=-1, colAmt=-1, colBal=-1, colCat=-1;
   for(let i=0;i<Math.min(10,rows.length);i++){
@@ -1530,6 +1532,7 @@ function extractTx(rows) {
       if(byLabel) cat=byLabel[0];
       else if(!rawCat) cat='misc';
       else if(CATEGORIES[rawCat]) cat=rawCat;
+      else if(CAT_ALIAS[rawCat.replace(/\\s/g,'')]) cat=CAT_ALIAS[rawCat.replace(/\\s/g,'')];
       else { cat='misc'; unknown[rawCat]=(unknown[rawCat]||0)+1; }
     } else {
       const parts=[];
