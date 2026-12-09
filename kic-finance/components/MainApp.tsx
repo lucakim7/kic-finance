@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v50-hidesame
+// build: 20261209-v51-dormlink
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -1268,9 +1268,9 @@ function renderFixedCost() {
       <div class="cost-row"><span style="color:#94a3b8;font-size:12px">\${S.tuition.regular.label}</span>
         <div style="display:flex;align-items:center">\${numInp(S.tuition.regular.val,INP_STYLE,'',\`setTuition('regular',parseComma(this.value))\`)}<span class="cost-unit">\${S.tuition.regular.unit}</span></div></div>
       <div class="cost-row"><span style="color:#94a3b8;font-size:12px">외부 기숙사비 <span style="font-size:10px;color:#475569">(부동산 '기숙사' 월세 합계)</span></span>
-        <div style="display:flex;align-items:center"><span style="\${DISP_STYLE}">\${dormRentFC.toLocaleString()}</span><span class="cost-unit">원/월</span></div></div>
+        <div style="display:flex;align-items:center"><span id="fc-dorm-display" style="\${DISP_STYLE}">\${dormRentFC.toLocaleString()}</span><span class="cost-unit">원/월</span></div></div>
       <div class="cost-row"><span style="color:#94a3b8;font-size:12px">관리비 <span style="font-size:10px;color:#475569">(부동산 관리비 합계)</span></span>
-        <div style="display:flex;align-items:center"><span style="\${DISP_STYLE}">\${maintFC.toLocaleString()}</span><span class="cost-unit">원/월</span></div></div>
+        <div style="display:flex;align-items:center"><span id="fc-maint-display" style="\${DISP_STYLE}">\${maintFC.toLocaleString()}</span><span class="cost-unit">원/월</span></div></div>
       <div class="cost-row"><span style="color:#94a3b8;font-size:12px">급식비</span>
         <div style="display:flex;align-items:center">\${numInp(S.costs.meals.val,INP_STYLE,'',\`setCost('meals',parseComma(this.value))\`)}<span class="cost-unit">원/월</span></div></div>
       <div class="cost-row"><span style="color:#94a3b8;font-size:12px">통학버스비</span>
@@ -1833,7 +1833,7 @@ function renderRealestate() {
       <td style="padding:5px 8px;text-align:center">\${typeSelect}</td>
       <td style="padding:5px 8px;text-align:right">\${numInp(p.deposit,'width:90px;background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:4px 8px;text-align:right;font-size:12px','0',\`S.properties[\${i}].deposit=parseComma(this.value);renderRealestate();render()\`)}</td>
       <td style="padding:5px 8px;text-align:right">\${numInp(p.monthly_rent,'width:90px;background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:4px 8px;text-align:right;font-size:12px','0',\`S.properties[\${i}].monthly_rent=parseComma(this.value);renderRealestate();render()\`)}</td>
-      <td style="padding:5px 8px;text-align:right">\${numInp(p.maintenance,'width:90px;background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:4px 8px;text-align:right;font-size:12px','0',\`S.properties[\${i}].maintenance=parseComma(this.value);render()\`)}</td>
+      <td style="padding:5px 8px;text-align:right">\${numInp(p.maintenance,'width:90px;background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:4px 8px;text-align:right;font-size:12px','0',\`S.properties[\${i}].maintenance=parseComma(this.value);renderRealestate();render()\`)}</td>
       <td style="padding:5px 8px;text-align:center"><button onclick="removeProperty(\${i})" style="background:#7f1d1d;border:1px solid #991b1b;color:#fca5a5;border-radius:5px;padding:3px 10px;font-size:11px;cursor:pointer">삭제</button></td>
     </tr>\`;
   }).join('');
@@ -1845,6 +1845,9 @@ function renderRealestate() {
   if (el) el.innerHTML = \`보증금 <b style="color:#60a5fa">\${totDep.toLocaleString()}만원</b> &nbsp;│&nbsp; 사무실 <b style="color:#60a5fa">\${offRent2.toLocaleString()}만원</b> │ 기숙사 <b style="color:#fbbf24">\${domRent2.toLocaleString()}만원</b> │ 기타 <b style="color:#94a3b8">\${othRent2.toLocaleString()}만원</b> /월\`;
   const offEl=document.getElementById('fc-office-display');
   if(offEl) offEl.textContent=offRent2.toLocaleString();
+  // 위쪽 외부 기숙사비·관리비 표시도 부동산 현황 값으로 즉시 갱신
+  const dEl=document.getElementById('fc-dorm-display'); if(dEl) dEl.textContent=domRent2.toLocaleString();
+  const mEl=document.getElementById('fc-maint-display'); if(mEl) mEl.textContent=S.properties.reduce((x,p)=>x+(parseInt(p.maintenance)||0),0).toLocaleString();
 }
 
 function addProperty() {
