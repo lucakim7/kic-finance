@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v22-alias
+// build: 20261209-v23-settle
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -1121,6 +1121,25 @@ function renderAnalysis(r) {
     • 한국어 강사료: 1·2월, 8월 미발생 / 시작잔고: \${fmt(S.startBalance)}\`;
 }
 
+// 확정 조건: 전월 확정 잔고 + 당월 총 수입 − 총 지출 = 내역의 맨 마지막 잔고
+function settleCheck(m) {
+  const txs = S.transactions.filter(t => t.month === m);
+  if (!txs.length) return { ok: false, reason: '내역 없음' };
+  const last = S.monthEndBalances[m];
+  if (last === undefined || last === null) return { ok: false, reason: '내역 잔고 미감지' };
+  let prev;
+  if (m === 1) prev = S.startBalance;
+  else {
+    const ps = S.settledMonths[m - 1], pa = S.actualData[m - 1];
+    if (!ps) return { ok: false, reason: '전월 확정 필요' };
+    prev = (ps && ps.bankBalance != null) ? ps.bankBalance : (pa ? pa.bal : null);
+  }
+  if (prev === null || prev === undefined) return { ok: false, reason: '전월 잔고 없음' };
+  const inc = txs.reduce((a, t) => a + t.inc, 0), out = txs.reduce((a, t) => a + t.out, 0);
+  const calc = Math.round(prev + inc - out), diff = calc - Math.round(last);
+  return { ok: diff === 0, reason: diff === 0 ? '' : '잔고 불일치 (차이 ' + diff.toLocaleString() + ')', prev, inc, out, calc, last };
+}
+
 function renderMonthlyActual() {
   const tbody = document.getElementById('monthly-actual-body');
   if (!tbody) return;
@@ -1139,9 +1158,11 @@ function renderMonthlyActual() {
         <td><button class="btn-settle btn-settle-done" onclick="unsettleMonth(\${m})">🔒 완료</button></td></tr>\`;
     } else {
       const isCurMonth = (S.viewYear===THIS_YEAR && m===new Date().getMonth()+1);
+      const chk = settleCheck(m);
       const btnHtml = isCurMonth
         ? \`<button class="btn-settle" style="background:#374151;color:#6b7280;cursor:not-allowed" disabled title="이번 달은 마감 전">확정불가</button>\`
-        : \`<button class="btn-settle btn-settle-active" onclick="trySettle(\${m})">확정</button>\`;
+        : (chk.ok ? \`<button class="btn-settle btn-settle-active" onclick="trySettle(\${m})">확정</button>\`
+          : \`<button class="btn-settle" style="background:#374151;color:#6b7280;cursor:not-allowed" disabled title="\${chk.reason}">확정불가</button>\`);
       const detBal = S.monthEndBalances[m];
       if (!S._pendingBank) S._pendingBank = {};
       if (detBal && S._pendingBank[m] === undefined) S._pendingBank[m] = String(detBal);
@@ -1150,7 +1171,7 @@ function renderMonthlyActual() {
       rows += \`<tr class="row-actual"><td style="text-align:center">\${MN[m-1]} ✓</td>\${tdInc}
         <td><input id="bank-inp-\${m}" class="settle-input" type="text" inputmode="numeric" placeholder="잔고입력" value="\${dispBank}"
           oninput="savePendingBank(\${m},this.value)"
-          style="width:110px;background:#252840;border:1px solid #3d4166;border-radius:4px;color:#e2e8f0;padding:3px 6px;font-size:11px;text-align:right">\${detBal?'<span style="font-size:10px;color:#34d399;margin-left:4px">🔍감지</span>':''}</td>
+          style="width:110px;background:#252840;border:1px solid #3d4166;border-radius:4px;color:#e2e8f0;padding:3px 6px;font-size:11px;text-align:right">\${detBal?'<span style="font-size:10px;color:#34d399;margin-left:4px">🔍감지</span>':''}\${!chk.ok&&!isCurMonth?\`<div style="font-size:10px;color:#f87171;margin-top:2px">\${chk.reason}</div>\`:''}</td>
         <td>\${btnHtml}</td></tr>\`;
     }
   }
@@ -1164,10 +1185,9 @@ function savePendingBank(m, rawVal) {
 }
 
 function trySettle(m) {
-  if (!S._pendingBank || S._pendingBank[m] === '' || S._pendingBank[m] === undefined) {
-    alert('법인계좌 잔고를 먼저 입력해주세요.'); return;
-  }
-  const bankBalance = parseInt(S._pendingBank[m]);
+  const chk = settleCheck(m);
+  if (!chk.ok) { alert(chk.reason); return; }
+  const bankBalance = chk.last;
   const r = calc();
   const predictedCumBal = r.rows[m - 1].bal;
   const confirmed = confirm(
@@ -1175,7 +1195,8 @@ function trySettle(m) {
 
 수입합계: \${(S.actualData[m]||{}).income?.toLocaleString()||0}
 지출합계: \${(S.actualData[m]||{}).total_exp?.toLocaleString()||0}
-잔고: \${bankBalance.toLocaleString()}\`
+잔고: \${bankBalance.toLocaleString()}
+(전월 잔고 \${chk.prev.toLocaleString()} + 수입 \${chk.inc.toLocaleString()} − 지출 \${chk.out.toLocaleString()} = 내역 마지막 잔고 일치)\`
   );
   if (!confirmed) return;
   if (S.actualData[m]) S.actualData[m].bal = bankBalance;
