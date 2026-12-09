@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v28-incomecats
+// build: 20261209-v29-amount
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -645,6 +645,7 @@ const S = {
   ],
   salesTarget: 0,
   customCategoryMap: {},
+  amountMap: {},
   extraIncome: {},
   extraExpense: {},
   customExpRows: null,
@@ -1381,10 +1382,12 @@ function getKeywords(cat) {
     : kwText(CATEGORIES[cat].keywords).split(',').map(k=>k.trim().toLowerCase()).filter(Boolean);
 }
 
-function categorize(desc, extra) {
+// 금액 비교: 학습된 기준 금액(최근 3개) 중 하나와 20% 이내면 비슷한 금액
+function amtNear(list, a) { return list.some(r => r === 0 ? a === 0 : Math.abs(a - r) <= 0.2 * r); }
+function categorize(desc, extra, noLearn) {
   const d0 = (desc || '').toLowerCase(), d = d0.replace(/#d\\d+$/, '');
-  if (S.customCategoryMap[d0]) return S.customCategoryMap[d0];
-  if (d !== d0 && S.customCategoryMap[d]) return S.customCategoryMap[d];
+  if (!noLearn && S.customCategoryMap[d0]) return S.customCategoryMap[d0];
+  if (!noLearn && d !== d0 && S.customCategoryMap[d]) return S.customCategoryMap[d];
   const text = (d + ' ' + String(extra || '').toLowerCase());
   for (const [cat] of Object.entries(CATEGORIES)) {
     if (cat === 'misc') continue;
@@ -1504,7 +1507,7 @@ function isPersonPay(detail, desc, key, out) {
 // 엑셀 카테고리 열에 현금흐름표 이름으로 적힌 경우도 인식 (공백 제거 후 비교)
 const CAT_ALIAS = { '외부기숙사비':'dorm','외부기숙사임대료':'dorm','외부기숙사':'dorm','외부':'dorm','통학버스비':'transport','통학버스':'transport','법인차량':'transport','법인차량비':'transport','법인카드':'misc','사무실임대료':'office','기타수입':'income','기타지출':'misc','행사비':'misc','홍보':'misc','홍보및행사비':'misc','홍보및출장비':'misc','행사비및문화체험':'misc','가수금출금':'advance','가수금입금':'advance','가수금지출':'advance','가수금수입':'advance','급식비':'meals','급식':'meals','세금및보험료':'tax','세금보험':'tax','한국어강사료':'teacher','학비(수업료,운영지원비)':'tuition','직원급여':'salary','학비수입':'tuitionin','학비입금':'tuitionin','학생보증금입금':'deposit','보증금입금':'deposit','학생보증금출금':'refund','보증금출금':'refund' };
 function extractTx(rows) {
-  let headerIdx=-1, colDate=-1, colDesc=-1, colDetail=-1, colOut=-1, colIn=-1, colAmt=-1, colBal=-1, colCat=-1;
+  let colReview=-1, headerIdx=-1, colDate=-1, colDesc=-1, colDetail=-1, colOut=-1, colIn=-1, colAmt=-1, colBal=-1, colCat=-1;
   for(let i=0;i<Math.min(10,rows.length);i++){
     const r=rows[i].map(c=>String(c||'').toLowerCase().replace(/\\s/g,''));
     const dIdx=r.findIndex(c=>c.includes('거래일시')||c.includes('날짜')||c.includes('일자')||c.includes('거래일')||c.includes('date'));
@@ -1518,7 +1521,7 @@ function extractTx(rows) {
     if(dIdx>=0){
       headerIdx=i; colDate=dIdx;
       colDesc=descIdx>=0?descIdx:(detailIdx>=0?detailIdx:(dIdx+1)); colDetail=detailIdx;
-      colOut=outIdx; colIn=inIdx; colAmt=amtIdx; colBal=balIdx; colCat=catIdx;
+      colOut=outIdx; colIn=inIdx; colAmt=amtIdx; colBal=balIdx; colCat=catIdx; colReview=r.findIndex(c=>c==='검토');
       break;
     }
   }
@@ -1547,12 +1550,21 @@ function extractTx(rows) {
     if(out===0&&inc===0)continue;
     // 카테고리 열이 있으면 그 값 우선 사용 (이름 또는 코드), 모르는 이름은 기타지출 + 경고
     const _day=new Date(dt.ts).getUTCDate();
-    const _p=[]; r.forEach(function(v,idx){ if(idx===colDate||idx===colOut||idx===colIn||idx===colAmt||idx===colBal||idx===colCat) return; const t=String(v===null||v===undefined?'':v).trim(); if(t===''||/^[\\d,.\\-\\s]+$/.test(t)) return; _p.push(t); });
+    const _p=[]; r.forEach(function(v,idx){ if(idx===colDate||idx===colOut||idx===colIn||idx===colAmt||idx===colBal||idx===colCat||idx===colReview) return; const t=String(v===null||v===undefined?'':v).trim(); if(t===''||/^[\\d,.\\-\\s]+$/.test(t)) return; _p.push(t); });
     const extraTxt=_p.join(' ');
-    const _m=[]; r.forEach(function(v,idx){ if(idx===colDate||idx===colOut||idx===colIn||idx===colAmt||idx===colBal||idx===colCat||idx===colDesc||idx===colDetail) return; const t=String(v===null||v===undefined?'':v).trim(); if(t===''||/^[\\d,.\\-\\s]+$/.test(t)) return; _m.push(t); });
+    const _m=[]; r.forEach(function(v,idx){ if(idx===colDate||idx===colOut||idx===colIn||idx===colAmt||idx===colBal||idx===colCat||idx===colReview||idx===colDesc||idx===colDetail) return; const t=String(v===null||v===undefined?'':v).trim(); if(t===''||/^[\\d,.\\-\\s]+$/.test(t)) return; _m.push(t); });
     const key=(detail+' '+_m.join(' ')).trim()||desc;
+    const amt=inc||out, kl=key.toLowerCase();
+    const sp=SALARY_PEOPLE.some(function(n){ return (desc+' '+detail+' '+extraTxt).indexOf(n)>=0; });
     const emp=isPersonPay(detail, desc, key, out);
-    const lk=(emp&&_day!==PAYDAY)?key+'#기타':key+'#d'+_day;
+    const salList=S.amountMap[kl+'#급여'], salOK=!(salList&&salList.length)||amtNear(salList,out);
+    const pay25=(emp||sp)&&out>0&&_day===PAYDAY;
+    const rule25=pay25&&salOK;
+    const dayList=S.amountMap[kl+'#d'+_day];
+    let amtDiff;
+    if(pay25&&!salOK) amtDiff=salList[salList.length-1];
+    else if(!rule25&&dayList&&dayList.length&&!amtNear(dayList,amt)) amtDiff=dayList[dayList.length-1];
+    const lk=(emp&&!rule25)?key+'#기타':key+'#d'+_day;
     let cat;
     if(colCat>=0){
       const rawCat=String(r[colCat]||'').trim();
@@ -1567,25 +1579,24 @@ function extractTx(rows) {
     } else {
       const parts=[];
       r.forEach(function(v,idx){
-        if(idx===colDate||idx===colOut||idx===colIn||idx===colAmt||idx===colBal||idx===colCat) return;
+        if(idx===colDate||idx===colOut||idx===colIn||idx===colAmt||idx===colBal||idx===colCat||idx===colReview) return;
         const t=String(v===null||v===undefined?'':v).trim();
         if(t===''||/^[\\d,.\\-\\s]+$/.test(t)) return;
         parts.push(t);
       });
-      cat=categorize(lk, '');
+      cat=categorize(lk, '', amtDiff!==undefined);
       // 키워드에 안 걸린 입금은 수입으로 (출금은 기타지출 유지)
       if(cat==='misc' && inc>0 && out===0) cat='income';
       if(cat==='deposit' && out>0) cat='refund';
       // 대표자 급여/가수금 규칙: 매월 25일 지급은 급여, 그 외 지급·입금은 가수금
-      if(emp&&out>0&&_day===PAYDAY) cat='salary';
-      if(SALARY_PEOPLE.some(function(n){ return (desc+' '+detail+' '+extraTxt).indexOf(n)>=0; })){
-        if(out>0) cat=(_day===PAYDAY)?'salary':'advance'; else if(inc>0) cat='advance';
-      }
+      if(rule25) cat='salary';
+      if(sp){ if(out>0) cat=rule25?'salary':'advance'; else if(inc>0) cat='advance'; }
     }
         const origCat = cat;
     const mism = (cat==='income'||cat==='tuitionin'||cat==='deposit') ? (out>0&&inc===0) : (cat==='advance' ? false : (inc>0&&out===0));
     if (mism) cat = (inc>0&&out===0) ? 'income' : 'misc';
-    txList.push({ month:dt.m, desc, detail, key, lk, emp, mism, origCat, day:_day, out, inc, cat, rowIdx:i, extra: extraTxt });
+    const note = amtDiff!==undefined ? ((pay25?'25일 급여':'학습 금액')+' 기준 '+amtDiff.toLocaleString()+'원과 차이') : (mism?'입출금 방향과 분류 불일치':'');
+    txList.push({ month:dt.m, desc, detail, key, lk, emp, sp, rule25, amtDiff, note, mism, origCat, day:_day, out, inc, cat, rowIdx:i, extra: extraTxt });
   }
 
   // 월말 결산 잔고 = 그 달 마지막 거래일의 마지막 거래 후 잔액
@@ -1680,11 +1691,11 @@ function downloadClassified() {
   const pad=function(r){ const a=[...r]; while(a.length<width)a.push(''); return a; };
   const out=[];
   for(let i=0;i<=hi;i++) out.push(pad(_step1Rows[i]));
-  if(hi>=0) out[hi].push('카테고리');
+  if(hi>=0) { out[hi].push('카테고리'); out[hi].push('검토'); }
   for(let i=hi+1;i<_step1Rows.length;i++){
     const row=pad(_step1Rows[i]);
     const t=byRow[i];
-    row.push(t?(catLabel[t.cat]||t.cat):'');
+    row.push(t?(catLabel[t.cat]||t.cat):''); row.push(t?t.note:'');
     out.push(row);
   }
   const sm=summarizeTx(res.txList,res.balByMonth,res.balInfo);
@@ -1723,7 +1734,7 @@ function loadStep2(file) {
       const months=Object.keys(S.actualData).filter(m=>S.actualData[m]).length;
       const unk=Object.keys(res.unknown);
       st.style.color=unk.length?'#f59e0b':'#34d399';
-      st.textContent='✅ '+S.transactions.length+'건 집계 완료 — '+months+'개월 반영됨'+(res.txList.some(t=>t.mism)?' · ⚠️ 입출금 방향과 분류가 안 맞는 건 '+res.txList.filter(t=>t.mism).length+'건(입금→수입, 지급→기타지출로 배분)':'')+(unk.length?' · ⚠️ 알 수 없는 카테고리('+unk.join(', ')+')는 입금은 수입, 출금은 기타지출로 처리':'');
+      st.textContent='✅ '+S.transactions.length+'건 집계 완료 — '+months+'개월 반영됨'+(res.txList.some(t=>t.amtDiff!==undefined)?' · ⚠️ 학습 금액과 차이 나는 건 '+res.txList.filter(t=>t.amtDiff!==undefined).length+'건':'')+(res.txList.some(t=>t.mism)?' · ⚠️ 입출금 방향과 분류가 안 맞는 건 '+res.txList.filter(t=>t.mism).length+'건(입금→수입, 지급→기타지출로 배분)':'')+(unk.length?' · ⚠️ 알 수 없는 카테고리('+unk.join(', ')+')는 입금은 수입, 출금은 기타지출로 처리':'');
       // step2 카드 테두리 강조
       document.getElementById('step2-card').style.borderColor='#a78bfa';
     } catch(err){ st.style.color='#f87171'; st.textContent='오류: '+err.message; }
@@ -1735,13 +1746,13 @@ function loadStep2(file) {
 function compareLearn(txList) {
   const g = {};
   txList.forEach(function(t){
-    if (t.mism || (t.emp && t.out > 0 && t.day === PAYDAY)) return;
+    if (t.mism || t.rule25) return;
     const key = (t.lk || t.key || t.desc || '').toLowerCase();
     if (!key.trim()) return;
     const o = g[key] || (g[key] = { desc: (t.key || t.desc) + (/#d(\\d+)$/.test(t.lk || '') ? ' (' + RegExp.$1 + '일)' : (t.lk && t.lk !== t.key ? ' (25일 외 개인 지급)' : '')), emp: !!t.emp, n: 0, inc: 0, out: 0, cats: {}, known: S.customCategoryMap[key] !== undefined || S.customCategoryMap[key.replace(/#d\\d+$/, '')] !== undefined, prev: null, det: {} });
     if (o.prev === null) { let p = categorize(t.lk || t.key || t.desc, ''); if (p === 'misc' && t.inc > 0 && t.out === 0) p = 'income'; if (p === 'deposit' && t.out > 0) p = 'refund'; o.prev = S.customCategoryMap[key] !== undefined ? S.customCategoryMap[key] : p; }
     const dk = (t.detail || t.desc || '').trim(); o.det[dk] = (o.det[dk] || 0) + 1;
-    o.n++; o.inc += t.inc; o.out += t.out; o.cats[t.cat] = (o.cats[t.cat] || 0) + 1;
+    o.amt = (o.amt || 0) + (t.inc || t.out); o.n++; o.inc += t.inc; o.out += t.out; o.cats[t.cat] = (o.cats[t.cat] || 0) + 1;
   });
   const lab = k => (CATEGORIES[k] && CATEGORIES[k].label) || k;
   const rows = [], bases = {}, info = {};
@@ -1752,9 +1763,12 @@ function compareLearn(txList) {
     if (!o.emp) { const bk = key.replace(/#d\\d+$/, ''); (bases[bk] || (bases[bk] = {}))[cat] = 1; }
     if (o.emp && cat === 'misc') { info[key] = { kind: '확인필요', prev: '-' }; rows.push({ kind: '확인필요', o, prev: '-', now: lab(cat) }); return; }
     S.customCategoryMap[key] = cat;
+    { const mean = Math.round(o.amt / o.n), arr = S.amountMap[key] || []; if (arr.length && amtNear([arr[arr.length - 1]], mean)) arr[arr.length - 1] = mean; else arr.push(mean); S.amountMap[key] = arr.slice(-3); }
     info[key] = { kind: o.prev !== cat ? '변경' : (o.known ? '동일' : '신규'), prev: lab(o.prev) };
     if (o.prev !== cat) rows.push({ kind: '변경', o, prev: lab(o.prev), now: lab(cat) });
   });
+  { const sal = {}; txList.forEach(function(t){ if (t.rule25 && t.cat === 'salary') { const k = (t.key || t.desc || '').toLowerCase() + '#급여'; (sal[k] || (sal[k] = [])).push(t.out); } });
+    Object.keys(sal).forEach(function(k){ const mean = Math.round(sal[k].reduce((a, b) => a + b, 0) / sal[k].length), arr = S.amountMap[k] || []; if (arr.length && amtNear([arr[arr.length - 1]], mean)) arr[arr.length - 1] = mean; else arr.push(mean); S.amountMap[k] = arr.slice(-3); }); }
   Object.keys(bases).forEach(function(bk){ const cs = Object.keys(bases[bk]); if (cs.length === 1) S.customCategoryMap[bk] = cs[0]; });
   const ord = { '확인필요': 0, '충돌': 1, '변경': 2, '신규': 3 };
   rows.sort((a, b) => ord[a.kind] - ord[b.kind] || (b.o.inc + b.o.out) - (a.o.inc + a.o.out));
@@ -1764,20 +1778,21 @@ function renderCompare(cmp, st, txList) {
   let box = document.getElementById('step2-compare');
   if (!box) { box = document.createElement('div'); box.id = 'step2-compare'; st.parentNode.appendChild(box); }
   const lab = k => (CATEGORIES[k] && CATEGORIES[k].label) || k;
-  const color = { '방향확인': '#ef4444', '확인필요': '#fb923c', '충돌': '#f87171', '변경': '#fbbf24', '신규': '#38bdf8', '급여규칙': '#a78bfa', '동일': '#64748b' };
-  const ord = { '방향확인': 0, '확인필요': 1, '충돌': 2, '변경': 3, '신규': 4, '급여규칙': 5, '동일': 6 };
+  const color = { '금액확인': '#facc15', '방향확인': '#ef4444', '확인필요': '#fb923c', '충돌': '#f87171', '변경': '#fbbf24', '신규': '#38bdf8', '급여규칙': '#a78bfa', '동일': '#64748b' };
+  const ord = { '방향확인': 0, '금액확인': 1, '확인필요': 2, '충돌': 3, '변경': 4, '신규': 5, '급여규칙': 6, '동일': 7 };
   const list = (txList || []).map(function(t, i){
     const key = (t.lk || t.key || t.desc || '').toLowerCase();
     let inf = cmp.info[key];
-    if (t.emp && t.out > 0 && t.day === PAYDAY) inf = { kind: '급여규칙', prev: '-' };
+    if (t.rule25) inf = { kind: '급여규칙', prev: '-' };
+    if (t.amtDiff !== undefined && !t.mism) inf = { kind: '금액확인', prev: (inf.prev === '-' ? '' : inf.prev + ' · ') + '기준 ' + t.amtDiff.toLocaleString() + '원' };
     if (t.mism) inf = { kind: '방향확인', prev: '입력: ' + lab(t.origCat) };
     if (!inf) inf = { kind: '동일', prev: '-' };
     return { i, t, kind: inf.kind, prev: inf.prev };
   }).sort((a, b) => ord[a.kind] - ord[b.kind] || a.t.month - b.t.month || a.t.day - b.t.day || a.i - b.i);
   const cnt = k => list.filter(r => r.kind === k).length;
   const th = x => \`<th style="padding:4px 6px;background:#252840;color:#94a3b8;text-align:left;position:sticky;top:0">\${x}</th>\`;
-  box.innerHTML = \`<div style="margin-top:10px;font-size:12px;font-weight:700;color:#e2e8f0">🔎 건별 분류 내역 (전체 \${list.length}건 · 방향확인 \${cnt('방향확인')} · 확인필요 \${cnt('확인필요')} · 충돌 \${cnt('충돌')} · 변경 \${cnt('변경')} · 신규 \${cnt('신규')})</div>
-    <div style="font-size:10px;color:#94a3b8;margin:3px 0 6px">이 파일의 분류는 기본 데이터로 저장되어 다음 업로드부터 자동 적용됩니다. 확인필요(사람 이름 수취인의 25일 외 지급인데 항목을 모르는 건)와 충돌(같은 항목이 다르게 분류됨)은 저장하지 않았습니다. 확인필요는 엑셀 카테고리 열에 항목을 적어 다시 올려주세요. 방향확인은 입금인데 지출 분류이거나 지급인데 수입 분류인 건으로, 금액은 입금→수입, 지급→기타지출로 배분했고 학습은 하지 않았습니다. 카테고리를 고쳐 다시 올려주세요.</div>\`
+  box.innerHTML = \`<div style="margin-top:10px;font-size:12px;font-weight:700;color:#e2e8f0">🔎 건별 분류 내역 (전체 \${list.length}건 · 방향확인 \${cnt('방향확인')} · 금액확인 \${cnt('금액확인')} · 확인필요 \${cnt('확인필요')} · 충돌 \${cnt('충돌')} · 변경 \${cnt('변경')} · 신규 \${cnt('신규')})</div>
+    <div style="font-size:10px;color:#94a3b8;margin:3px 0 6px">이 파일의 분류는 기본 데이터로 저장되어 다음 업로드부터 자동 적용됩니다. 확인필요(사람 이름 수취인의 25일 외 지급인데 항목을 모르는 건)와 충돌(같은 항목이 다르게 분류됨)은 저장하지 않았습니다. 확인필요는 엑셀 카테고리 열에 항목을 적어 다시 올려주세요. 금액확인은 같은 기재내용·같은 날짜로 학습한 금액(25일 급여 포함)과 20% 넘게 차이 나는 건입니다. 방향확인은 입금인데 지출 분류이거나 지급인데 수입 분류인 건으로, 금액은 입금→수입, 지급→기타지출로 배분했고 학습은 하지 않았습니다. 카테고리를 고쳐 다시 올려주세요.</div>\`
     + (list.length ? \`<div style="max-height:480px;overflow:auto"><table style="width:100%;font-size:11px;border-collapse:collapse"><thead><tr>\${['구분','기재내용','날짜','금액','기존 분류','확정 분류'].map(th).join('')}</tr></thead><tbody>\`
     + list.map(r => { const t = r.t, isIn = t.inc > 0 && t.out === 0;
       return \`<tr style="border-bottom:1px solid #1e2135"><td style="padding:4px 6px;color:\${color[r.kind]};font-weight:700;white-space:nowrap">\${r.kind}</td><td style="padding:4px 6px;text-align:left">\${t.key || t.desc}</td><td style="padding:4px 6px;text-align:left;white-space:nowrap">\${t.month}월 \${t.day}일</td><td style="padding:4px 6px;text-align:right;color:\${isIn ? '#34d399' : '#f87171'}">\${isIn ? '+' : '-'}\${(t.inc || t.out).toLocaleString()}</td><td style="padding:4px 6px;text-align:left">\${r.prev}</td><td style="padding:4px 6px;text-align:left">\${lab(t.cat)}</td></tr>\`; }).join('')
@@ -2073,7 +2088,7 @@ function saveData() {
       settledMonths: S.settledMonths,
       events: S.events,
       salesTarget: S.salesTarget,
-      customCategoryMap: S.customCategoryMap, mapVer: 2,
+      customCategoryMap: S.customCategoryMap, amountMap: S.amountMap, mapVer: 2,
       categoryKeywords: Object.fromEntries(Object.entries(CATEGORIES).map(([k,v])=>[k,v.keywords])),
       transactions: S.transactions,
       extraIncome: S.extraIncome,
@@ -2149,6 +2164,7 @@ function loadData() {
     if (d.events) S.events = d.events;
     if (d.salesTarget != null) S.salesTarget = d.salesTarget;
     if (d.customCategoryMap && d.mapVer === 2) S.customCategoryMap = d.customCategoryMap;
+    if (d.amountMap && d.mapVer === 2) S.amountMap = d.amountMap;
     if (d.categoryKeywords) Object.entries(d.categoryKeywords).forEach(([k,v])=>{ if(CATEGORIES[k]) CATEGORIES[k].keywords=kwText(v); });
     if (d.transactions) S.transactions = d.transactions;
     if (d.extraIncome) { S.extraIncome = d.extraIncome; Object.keys(S.extraIncome).forEach(m => ensureEIA(parseInt(m))); }
