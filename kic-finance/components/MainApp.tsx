@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v29-amount
+// build: 20261209-v30-expcats
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -656,19 +656,23 @@ const S = {
 
 const CATEGORIES = {
   salary:   { label: '급여',     keywords: '급여,월급,인건비,salary,wages' },
-  dorm:     { label: '기숙사비', keywords: '기숙사,dormitory,숙소' },
-  transport:{ label: '교통비',   keywords: '버스,차량,교통,transport,주유,톨게이트' },
-  tax:      { label: '세금·보험',keywords: '세금,보험,사회보험,국민연금,건강보험,고용보험,산재' },
-  teacher:  { label: '강사료',   keywords: '강사,강의,lecture,tutor' },
-  office:   { label: '임대료',   keywords: '임대,월세,rent,사무실' },
-  meals:    { label: '급식·기타',keywords: '급식,식사,식비,meal,식당,구내' },
-  tuition:  { label: '학비(학교)',keywords: '학교,학비,등록금,tuition,납부' },
+  tax:      { label: '세금 및 보험료',keywords: '세금,보험,사회보험,국민연금,건강보험,고용보험,산재' },
+  teacher:  { label: '한국어 강사료',   keywords: '강사,강의,lecture,tutor' },
+  office:   { label: '사무실 임대료',   keywords: '임대,월세,rent,사무실' },
+  dorm:     { label: '외부기숙사 임대료', keywords: '외부기숙사,기숙사 임대,기숙사임대' },
+  tuition:  { label: '학비(수업료,운영지원비)',keywords: '학교,학비,등록금,tuition,납부' },
+  dormfee:  { label: '기숙사비', keywords: '기숙사,dormitory,숙소' },
+  meals:    { label: '급식비',   keywords: '급식,식사,식비,meal,식당,구내' },
+  transport:{ label: '통학 버스비', keywords: '버스,교통,transport' },
+  card:     { label: '법인카드', keywords: '법인카드' },
+  car:      { label: '법인차량', keywords: '차량,주유,톨게이트,하이패스' },
+  promo:    { label: '홍보 및 행사비', keywords: '홍보,행사,출장,문화체험' },
   advance:  { label: '가수금',   keywords: '' },
-  deposit:  { label: '보증금 입금', keywords: '보증금' },
+  deposit:  { label: '학생 보증금 입금', keywords: '보증금' },
   tuitionin:{ label: '학비 수입', keywords: '연간비,학부모,수납' },
   income:   { label: '기타 수입', keywords: '입금,fee' },
-  refund:   { label: '보증금 출금', keywords: '' },
-  misc:     { label: '기타지출', keywords: '' },
+  refund:   { label: '학생 보증금 출금', keywords: '' },
+  misc:     { label: '기타 지출', keywords: '' },
 };
 
 function initEventYearSelect() {}
@@ -1418,6 +1422,7 @@ function rebuildActualData() {
     const income = tuitIn + otherIn + depIn + shortIn;
     const sumCat = (c) => mTx.reduce((s,x) => s+(x.cat===c?x.out:0), 0);  
     const salary=sumCat('salary'), dorm=sumCat('dorm'), bus=sumCat('transport');
+    const dormfee=sumCat('dormfee'), card=sumCat('card'), car=sumCat('car'), promo=sumCat('promo');
     const tax=sumCat('tax'), teacher=sumCat('teacher'), office=sumCat('office');
     const meals=sumCat('meals'), tuition=sumCat('tuition'), misc=sumCat('misc'), advance=sumCat('advance');
     const depKw=mTx.reduce((s,x)=>s+(x.cat==='income'&&((x.key||'')+x.desc).includes('보증금')?x.inc:0),0);
@@ -1425,9 +1430,9 @@ function rebuildActualData() {
     const ann=tuitIn, other=otherIn-depKw;
     const transport=bus;
     const misc_exp=misc;
-    const total_exp=salary+dorm+bus+tax+teacher+office+meals+tuition+misc+advance+refund;
+    const total_exp=salary+dorm+bus+tax+teacher+office+meals+tuition+misc+advance+refund+dormfee+card+car+promo;
     const bal=S.monthEndBalances[m]||undefined;
-    S.actualData[m]={income,dep,ann,short:shortIn,advance,other,refund,salary,dorm,transport,bus,tax,teacher,office,meals,tuition,misc,misc_exp,total_exp,net:income-total_exp,bal};
+    S.actualData[m]={income,dep,ann,short:shortIn,advance,other,refund,dormfee,card,car,promo,salary,dorm,transport,bus,tax,teacher,office,meals,tuition,misc,misc_exp,total_exp,net:income-total_exp,bal};
   }
 }
 
@@ -1505,7 +1510,7 @@ function isPersonPay(detail, desc, key, out) {
   return out > 0 && /^[가-힣]{2,4}$/.test(nm) && !ORG_WORDS.test(nm) && categorize(nm, '') === 'misc';
 }
 // 엑셀 카테고리 열에 현금흐름표 이름으로 적힌 경우도 인식 (공백 제거 후 비교)
-const CAT_ALIAS = { '외부기숙사비':'dorm','외부기숙사임대료':'dorm','외부기숙사':'dorm','외부':'dorm','통학버스비':'transport','통학버스':'transport','법인차량':'transport','법인차량비':'transport','법인카드':'misc','사무실임대료':'office','기타수입':'income','기타지출':'misc','행사비':'misc','홍보':'misc','홍보및행사비':'misc','홍보및출장비':'misc','행사비및문화체험':'misc','가수금출금':'advance','가수금입금':'advance','가수금지출':'advance','가수금수입':'advance','급식비':'meals','급식':'meals','세금및보험료':'tax','세금보험':'tax','한국어강사료':'teacher','학비(수업료,운영지원비)':'tuition','직원급여':'salary','학비수입':'tuitionin','학비입금':'tuitionin','학생보증금입금':'deposit','보증금입금':'deposit','학생보증금출금':'refund','보증금출금':'refund' };
+const CAT_ALIAS = { '외부기숙사비':'dorm','외부기숙사임대료':'dorm','외부기숙사':'dorm','외부':'dorm','통학버스비':'transport','통학버스':'transport','교통비':'transport','법인차량':'car','법인차량비':'car','법인카드':'card','사무실임대료':'office','임대료':'office','기타수입':'income','수입':'income','기타지출':'misc','행사비':'promo','홍보':'promo','홍보및행사비':'promo','홍보및출장비':'promo','행사비및문화체험':'promo','가수금출금':'advance','가수금입금':'advance','가수금지출':'advance','가수금수입':'advance','급식비':'meals','급식':'meals','급식·기타':'meals','세금및보험료':'tax','세금보험':'tax','세금·보험':'tax','강사료':'teacher','한국어강사료':'teacher','학비(학교)':'tuition','학비(수업료,운영지원비)':'tuition','직원급여':'salary','학비수입':'tuitionin','학비입금':'tuitionin','학생보증금입금':'deposit','보증금입금':'deposit','학생보증금출금':'refund','보증금출금':'refund' };
 function extractTx(rows) {
   let colReview=-1, headerIdx=-1, colDate=-1, colDesc=-1, colDetail=-1, colOut=-1, colIn=-1, colAmt=-1, colBal=-1, colCat=-1;
   for(let i=0;i<Math.min(10,rows.length);i++){
@@ -1638,13 +1643,12 @@ function _fmtDate(ts){ const d=new Date(ts); return d.getUTCFullYear()+'-'+Strin
 
 // 분류별 반영 방식 (rebuildActualData 기준)
 const CAT_RULE = {
-  tuitionin:'입금액 → 학비 수입',
-  deposit:'입금액 → 학생 보증금 입금', refund:'출금액 → 학생 보증금 출금',
-  income:'입금액 → 기타 수입 (적요에 "보증금" 포함 시 보증금으로 분리)',
-  salary:'출금액 → 급여', dorm:'출금액 → 기숙사비', transport:'출금액 → 교통비(버스)',
-  tax:'출금액 → 세금·보험', teacher:'출금액 → 강사료', office:'출금액 → 임대료',
-  meals:'출금액 → 급식·기타', tuition:'출금액 → 학비(학교)', misc:'출금액 → 기타지출',
-  advance:'출금액 → 가수금 지출, 입금액 → 가수금 수입 (김시형·이지희: 25일 출금은 급여)'
+  tuitionin:'입금액 → 학비 수입', deposit:'입금액 → 학생 보증금 입금', income:'입금액 → 기타 수입',
+  advance:'출금액 → 가수금 지출, 입금액 → 가수금 입금 (대표자: 25일 급여 금액 비교)',
+  refund:'출금액 → 학생 보증금 출금', salary:'출금액 → 급여', tax:'출금액 → 세금 및 보험료', teacher:'출금액 → 한국어 강사료',
+  office:'출금액 → 사무실 임대료', dorm:'출금액 → 외부기숙사 임대료', tuition:'출금액 → 학비(수업료,운영지원비)', dormfee:'출금액 → 기숙사비',
+  meals:'출금액 → 급식비', transport:'출금액 → 통학 버스비', card:'출금액 → 법인카드', car:'출금액 → 법인차량',
+  promo:'출금액 → 홍보 및 행사비', misc:'출금액 → 기타 지출'
 };
 
 // 처리 내용 요약 (월별 / 분류별 / 미반영)
@@ -2088,7 +2092,7 @@ function saveData() {
       settledMonths: S.settledMonths,
       events: S.events,
       salesTarget: S.salesTarget,
-      customCategoryMap: S.customCategoryMap, amountMap: S.amountMap, mapVer: 2,
+      customCategoryMap: S.customCategoryMap, amountMap: S.amountMap, mapVer: 2, kwVer: 2,
       categoryKeywords: Object.fromEntries(Object.entries(CATEGORIES).map(([k,v])=>[k,v.keywords])),
       transactions: S.transactions,
       extraIncome: S.extraIncome,
@@ -2165,7 +2169,7 @@ function loadData() {
     if (d.salesTarget != null) S.salesTarget = d.salesTarget;
     if (d.customCategoryMap && d.mapVer === 2) S.customCategoryMap = d.customCategoryMap;
     if (d.amountMap && d.mapVer === 2) S.amountMap = d.amountMap;
-    if (d.categoryKeywords) Object.entries(d.categoryKeywords).forEach(([k,v])=>{ if(CATEGORIES[k]) CATEGORIES[k].keywords=kwText(v); });
+    if (d.categoryKeywords && d.kwVer === 2) Object.entries(d.categoryKeywords).forEach(([k,v])=>{ if(CATEGORIES[k]) CATEGORIES[k].keywords=kwText(v); });
     if (d.transactions) S.transactions = d.transactions;
     if (d.extraIncome) { S.extraIncome = d.extraIncome; Object.keys(S.extraIncome).forEach(m => ensureEIA(parseInt(m))); }
     if (d.extraExpense) S.extraExpense = d.extraExpense;
