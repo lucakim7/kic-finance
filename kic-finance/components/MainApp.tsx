@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v19-employee
+// build: 20261209-v20-person
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -1465,7 +1465,13 @@ function _parseDateTime(raw){
 }
 
 // 파일 읽기(반영하지 않음): 거래 목록 + 월말 결산 잔고 계산
-const SALARY_PEOPLE = ['김시형','이지희'], EMPLOYEES = ['차지산'], PAYDAY = 25;
+const SALARY_PEOPLE = ['김시형','이지희'], PAYDAY = 25;
+// 직원 판단: 기재내용이 한글 2~4자 사람 이름처럼 보이고(회사·기관 단어 제외), 키워드·학습된 분류가 없는 출금
+const ORG_WORDS = /(은행|보험|공단|학교|학원|회사|주식|카드|협회|통신|전력|가스|세무|센터|병원|약국|마트|식당|여행|운수|렌터카|국고|지로|이체)/;
+function isPersonPay(detail, desc, key, out) {
+  const nm = String(detail || desc || '').trim();
+  return out > 0 && /^[가-힣]{2,4}$/.test(nm) && !ORG_WORDS.test(nm) && categorize(nm, '') === 'misc';
+}
 function extractTx(rows) {
   let headerIdx=-1, colDate=-1, colDesc=-1, colDetail=-1, colOut=-1, colIn=-1, colAmt=-1, colBal=-1, colCat=-1;
   for(let i=0;i<Math.min(10,rows.length);i++){
@@ -1514,8 +1520,8 @@ function extractTx(rows) {
     const extraTxt=_p.join(' ');
     const _m=[]; r.forEach(function(v,idx){ if(idx===colDate||idx===colOut||idx===colIn||idx===colAmt||idx===colBal||idx===colCat||idx===colDesc||idx===colDetail) return; const t=String(v===null||v===undefined?'':v).trim(); if(t===''||/^[\\d,.\\-\\s]+$/.test(t)) return; _m.push(t); });
     const key=(detail+' '+_m.join(' ')).trim()||desc;
-    const emp=EMPLOYEES.some(function(n){ return (desc+' '+detail+' '+extraTxt).indexOf(n)>=0; });
-    const lk=(emp&&out>0&&_day!==PAYDAY)?key+'#기타':key;
+    const emp=isPersonPay(detail, desc, key, out);
+    const lk=(emp&&_day!==PAYDAY)?key+'#기타':key;
     let cat;
     if(colCat>=0){
       const rawCat=String(r[colCat]||'').trim();
@@ -1692,7 +1698,7 @@ function compareLearn(txList) {
     if (t.emp && t.out > 0 && t.day === PAYDAY) return;
     const key = (t.lk || t.key || t.desc || '').toLowerCase();
     if (!key.trim()) return;
-    const o = g[key] || (g[key] = { desc: (t.key || t.desc) + (t.lk && t.lk !== t.key ? ' (직원 25일 외 지급)' : ''), emp: !!t.emp, n: 0, inc: 0, out: 0, cats: {}, known: S.customCategoryMap[key] !== undefined, prev: null, det: {} });
+    const o = g[key] || (g[key] = { desc: (t.key || t.desc) + (t.lk && t.lk !== t.key ? ' (25일 외 개인 지급)' : ''), emp: !!t.emp, n: 0, inc: 0, out: 0, cats: {}, known: S.customCategoryMap[key] !== undefined, prev: null, det: {} });
     if (o.prev === null) { let p = categorize(t.lk || t.key || t.desc, ''); if (p === 'misc' && t.inc > 0 && t.out === 0) p = 'income'; o.prev = S.customCategoryMap[key] !== undefined ? S.customCategoryMap[key] : p; }
     const dk = (t.detail || t.desc || '').trim(); o.det[dk] = (o.det[dk] || 0) + 1;
     o.n++; o.inc += t.inc; o.out += t.out; o.cats[t.cat] = (o.cats[t.cat] || 0) + 1;
@@ -1720,7 +1726,7 @@ function renderCompare(cmp, st) {
   const color = { '확인필요': '#fb923c', '충돌': '#f87171', '변경': '#fbbf24', '신규': '#38bdf8' };
   const shown = cmp.rows.slice(0, 300);
   box.innerHTML = \`<div style="margin-top:10px;font-size:12px;font-weight:700;color:#e2e8f0">🔎 기존 분류와 달라진 내역 (확인필요 \${cnt('확인필요')} · 변경 \${cnt('변경')} · 충돌 \${cnt('충돌')})</div>
-    <div style="font-size:10px;color:#94a3b8;margin:3px 0 6px">이 파일의 분류는 기본 데이터로 저장되어 다음 업로드부터 자동 적용됩니다. 확인필요(직원의 25일 외 지급인데 항목을 모르는 건)와 충돌(같은 항목이 다르게 분류됨)은 저장하지 않았습니다. 확인필요는 엑셀 카테고리 열에 항목을 적어 다시 올려주세요.</div>\`
+    <div style="font-size:10px;color:#94a3b8;margin:3px 0 6px">이 파일의 분류는 기본 데이터로 저장되어 다음 업로드부터 자동 적용됩니다. 확인필요(사람 이름 수취인의 25일 외 지급인데 항목을 모르는 건)와 충돌(같은 항목이 다르게 분류됨)은 저장하지 않았습니다. 확인필요는 엑셀 카테고리 열에 항목을 적어 다시 올려주세요.</div>\`
     + (shown.length ? \`<div style="max-height:320px;overflow:auto"><table style="width:100%;font-size:11px;border-collapse:collapse"><thead><tr>\${['구분','기재내용','건수','금액','기존 분류','확정 분류'].map(x=>\`<th style="padding:4px 6px;background:#252840;color:#94a3b8;text-align:left;position:sticky;top:0">\${x}</th>\`).join('')}</tr></thead><tbody>\`
     + shown.map(r => \`<tr style="border-bottom:1px solid #1e2135"><td style="padding:4px 6px;color:\${color[r.kind]};font-weight:700">\${r.kind}</td><td style="padding:4px 6px;text-align:left">\${r.o.desc}</td><td style="padding:4px 6px;text-align:right">\${r.o.n}</td><td style="padding:4px 6px;text-align:right">\${(r.o.inc||r.o.out).toLocaleString()}</td><td style="padding:4px 6px;text-align:left">\${r.prev}</td><td style="padding:4px 6px;text-align:left">\${r.now}</td></tr>\`).join('')
     + \`</tbody></table></div>\` + (cmp.rows.length > 300 ? \`<div style="font-size:10px;color:#64748b">상위 300종만 표시 (전체 \${cmp.rows.length}종)</div>\` : '') : '<div style="color:#34d399;font-size:11px">기존 분류와 달라진 내역이 없습니다.</div>');
