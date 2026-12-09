@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v15-alerts-move
+// build: 20261209-v16-won-units
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -947,7 +947,7 @@ function renderMain(r) {
     const m=i+1;
     const ee = S.extraExpense[m]||{};
     const adv = row.advance||0;
-    const v = (row.isActual?0:(ee.amount||0)) + adv; const lbl = row.isActual ? (adv?'가수금':'') : (ee.label||(adv?'가수금 포함':''));
+    const v = (row.isActual?0:(ee.amount||0)) + adv; const lbl = row.isActual ? '' : (ee.label||'');
     if (row.isActual) return \`<td style="\${adv>0?'color:#fb923c':'color:#64748b'}">\${adv>0?\`<div style='font-size:11px'>\${fmt(adv)}</div><div style='font-size:10px;color:#94a3b8'>\${lbl}</div>\`:'-'}</td>\`;
     return \`<td style="cursor:pointer;\${v>0?'color:#fb923c':''}" onclick="editExtraExpense(\${m},this)" title="클릭: 추가 지출 입력">\${v>0?\`<div style='font-size:11px'>\${fmt(v)}</div><div style='font-size:10px;color:#94a3b8'>\${lbl}</div>\`:'<span style=\\'color:#475569;font-size:10px\\'>+ 입력</span>'}</td>\`;
   }).join('')}\${td(fmt(Object.values(S.extraExpense).reduce((s,x)=>s+(x.amount||0),0)+R.reduce((s,x)=>s+(x.advance||0),0)),'cell-expense')}</tr>\`;
@@ -1935,7 +1935,7 @@ function editPlanIncome(month) {
       const row = document.createElement('div');
       row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #252840';
       const amtInp = document.createElement('input');
-      amtInp.type = 'number'; amtInp.min = '0'; amtInp.value = ei.amount || 0; amtInp.placeholder = '금액(만원)';
+      amtInp.type = 'number'; amtInp.min = '0'; amtInp.value = ei.amount || 0; amtInp.placeholder = '금액(원)';
       amtInp.style.cssText = 'width:90px;background:#0f1117;border:1px solid #334155;border-radius:6px;padding:6px;color:#e2e8f0;font-size:13px';
       amtInp.onchange = () => { S.extraIncome[month][idx].amount = parseInt(amtInp.value) || 0; };
       const lblInp = document.createElement('input');
@@ -1972,8 +1972,8 @@ function editExtraExpense(month, td) {
   overlay.innerHTML = \`<div style="background:#1e2235;border:1px solid #334155;border-radius:12px;padding:24px;min-width:280px">
     <div style="font-size:14px;color:#94a3b8;margin-bottom:12px">\${month}월 추가지출 입력</div>
     <div style="margin-bottom:10px">
-      <label style="font-size:12px;color:#64748b;display:block;margin-bottom:4px">금액 (만원)</label>
-      <input id="ee-amount" type="number" min="0" value="\${cur.amount||0}" style="width:100%;background:#0f1117;border:1px solid #334155;border-radius:6px;padding:8px;color:#e2e8f0;font-size:14px;box-sizing:border-box">
+      <label style="font-size:12px;color:#64748b;display:block;margin-bottom:4px">금액 (원)</label>
+      <input id="ee-amount" type="text" inputmode="numeric" oninput="this.value=this.value.replace(/[^0-9]/g,'').replace(/\\B(?=(\\d{3})+(?!\\d))/g,',')" value="\${cur.amount?cur.amount.toLocaleString():''}" style="width:100%;background:#0f1117;border:1px solid #334155;border-radius:6px;padding:8px;color:#e2e8f0;font-size:14px;box-sizing:border-box">
     </div>
     <div style="margin-bottom:16px">
       <label style="font-size:12px;color:#64748b;display:block;margin-bottom:4px">내역</label>
@@ -1989,7 +1989,7 @@ function editExtraExpense(month, td) {
   document.getElementById('ee-amount').focus();
   document.getElementById('ee-del').onclick = () => { delete S.extraExpense[month]; overlay.remove(); render(); };
   document.getElementById('ee-ok').onclick = () => {
-    const amt = parseInt(document.getElementById('ee-amount').value)||0;
+    const amt = parseComma(document.getElementById('ee-amount').value)||0;
     const lbl = document.getElementById('ee-label').value.trim();
     if (amt > 0) S.extraExpense[month] = {amount:amt, label:lbl};
     else delete S.extraExpense[month];
