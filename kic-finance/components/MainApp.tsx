@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v58-minus
+// build: 20261210-v59-newstu
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -255,6 +255,13 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
       <div class="sa" style="display:flex;flex-direction:column;gap:14px">
       <div class="card">
       <div>
+        <div style="font-size:12px;font-weight:700;color:#e2e8f0;margin-bottom:8px">🆕 신규 입학생 <span style="font-size:10px;font-weight:400;color:#94a3b8">(아래 학년별 인원에 포함된 인원)</span></div>
+        <table class="grade-table" style="margin-bottom:14px">
+          <thead><tr><th style="width:72px">구분</th><th>1학기(3월)</th><th>2학기(9월)</th></tr></thead>
+          <tbody><tr><td class="grade-label">입학생</td>
+            <td><div class="counter"><button onclick="ch('new_mar',-1)">−</button><input id="inp-new_mar" type="number" value="0" min="0" onchange="set('new_mar',this.value)"><button onclick="ch('new_mar',1)">+</button></div></td>
+            <td><div class="counter"><button onclick="ch('new_sep',-1)">−</button><input id="inp-new_sep" type="number" value="0" min="0" onchange="set('new_sep',this.value)"><button onclick="ch('new_sep',1)">+</button></div></td></tr></tbody>
+        </table>
         <div style="font-size:12px;font-weight:700;color:#e2e8f0;margin-bottom:8px">👥 학년별 인원 설정 <span id="year-badge" style="display:none;font-size:10px;color:#fbbf24;background:#451a03;border-radius:4px;padding:2px 6px;margin-left:4px"></span></div>
         <table class="grade-table">
           <thead><tr><th style="width:72px">학년</th><th>1학기(3월)</th><th>2학기(9월)</th></tr></thead>
@@ -519,6 +526,7 @@ const S = {
     g1_mar:{val:4}, g1_sep:{val:0},
     g2_mar:{val:4}, g2_sep:{val:1},
     g3_mar:{val:4}, g3_sep:{val:2},
+    new_mar:{val:0}, new_sep:{val:0},
   },
   costs: {
     salary: {label:'직원 급여',    val:22000000},
@@ -666,13 +674,12 @@ function calc() {
     return {dep, ann, total: dep+ann};
   }
   function getTuition(m) {
-    const mar_exist=g2m+g3m;
+    const N1=s.new_mar.val, N2=s.new_sep.val, all=g1m+g1s+g2m+g2s+g3m+g3s;
     let v=0;
-    if (m===1)  v+=t.new_half.val*g1m;
-    else if (m===4) v+=t.regular.val*mar_exist;
-    else if (m===7) v+=t.new_half.val*(g1s+g3s);
-    else if (m===8) v+=t.regular.val*(mar_exist+g1m)+t.regular.val*g2s;
-    else if (m===10)v+=t.regular.val*(mar_exist+g1m)+t.regular.val*g2s;
+    if (m===1)  v+=t.new_half.val*N1;
+    else if (m===4) v+=t.regular.val*Math.max(0,all-N1-N2);
+    else if (m===7) v+=t.new_half.val*N2;
+    else if (m===8||m===10) v+=t.regular.val*Math.max(0,all-N2);
     return v;
   }
   function getFixedCost(m) {
@@ -1693,7 +1700,7 @@ function saveYearSnapshot(year) {
 function loadYearSnapshot(year) {
   const d = S.yearData[year];
   if (d) {
-    if (d.students) Object.entries(d.students).forEach(([k,v])=>{ if(S.students[k]) S.students[k].val=v; });
+    if (d.students) { Object.entries(d.students).forEach(([k,v])=>{ if(S.students[k]) S.students[k].val=v; }); S.students.new_mar.val=d.students.new_mar||0; S.students.new_sep.val=d.students.new_sep||0; }
     if (d.startBalance != null) S.startBalance = d.startBalance;
     if (d.actualData) S.actualData = d.actualData;
     S.prevGrad = d.prevGrad != null ? d.prevGrad : 0;
@@ -1710,6 +1717,7 @@ function changeYear(delta) {
     const prevData = S.yearData[newYear] || {};
     S.yearData[newYear] = {
       students: {
+        new_mar: prevData.students ? (prevData.students.new_mar||0) : 0, new_sep: prevData.students ? (prevData.students.new_sep||0) : 0,
         g1_mar: prevData.students ? prevData.students.g1_mar : 0,
         g1_sep: prevData.students ? prevData.students.g1_sep : 0,
         g2_mar: s.g1_mar.val, g2_sep: s.g1_sep.val,
@@ -1742,7 +1750,7 @@ function updateYearUI() {
   if (yl) yl.textContent = \`📅 \${S.viewYear}년 월별 현금흐름\`;
   const btn = document.getElementById('btn-this-year');
   if (btn) { btn.style.display = S.viewYear === THIS_YEAR ? 'none' : 'block'; btn.textContent = \`🏠 \${THIS_YEAR}년(올해)으로\`; }
-  ['g1_mar','g1_sep','g2_mar','g2_sep','g3_mar','g3_sep'].forEach(k=>{
+  ['g1_mar','g1_sep','g2_mar','g2_sep','g3_mar','g3_sep','new_mar','new_sep'].forEach(k=>{
     const inp = document.getElementById('inp-'+k);
     if (!inp) return;
     inp.value = S.students[k].val;
