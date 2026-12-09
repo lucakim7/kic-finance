@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v36-learn25
+// build: 20261209-v37-meal-kw
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -616,8 +616,8 @@ const S = {
 
 // 업로드 분류 = 현금흐름표 항목(getIncRowDefs/getExpRowDefs)을 그대로 따름. 현금흐름 항목을 바꾸면 여기도 자동 반영.
 const CAT_ROW = { transport:'bus', tuitionin:'ann', deposit:'dep', income:'other', advance:'short' }; // 업로드 id → 현금흐름 행 id
-const CAT_KW = { salary:'급여,월급,인건비,salary,wages', tax:'세금,보험,사회보험,국민연금,건강보험,고용보험,산재', teacher:'강사,강의,lecture,tutor', office:'임대,월세,rent,사무실', dorm:'외부기숙사,기숙사 임대,기숙사임대', tuition:'학교,학비,등록금,tuition,납부', dormfee:'기숙사,dormitory,숙소', meals:'급식,식사,식비,meal,식당,구내', transport:'버스,교통,transport', card:'법인카드', car:'차량,주유,톨게이트,하이패스', promo:'홍보,행사,출장,문화체험', deposit:'보증금', tuitionin:'연간비,학부모,수납', income:'입금,fee' };
-const CAT_PRIORITY = ['deposit','refund','dorm','dormfee','car','card','promo'];
+const CAT_KW = { salary:'급여,월급,인건비,salary,wages', tax:'세금,보험,사회보험,국민연금,건강보험,고용보험,산재', teacher:'강사,강의,lecture,tutor', office:'임대,월세,rent,사무실', dorm:'외부기숙사,기숙사 임대,기숙사임대', tuition:'학교,학비,등록금,tuition,납부', dormfee:'기숙,dormitory,숙소', meals:'급식,조식,중식,석식,식사,식비,meal,식당,구내', transport:'버스,교통,transport', card:'법인카드', car:'차량,주유,톨게이트,하이패스', promo:'홍보,행사,출장,문화체험', deposit:'보증금', tuitionin:'연간비,학부모,수납', income:'입금,fee' };
+const CAT_PRIORITY = ['deposit','refund','dorm','dormfee','car','card','promo','meals'];
 const CATEGORIES = {};
 function syncCategories() {
   const toCat = {}; Object.keys(CAT_ROW).forEach(k => toCat[CAT_ROW[k]] = k);
@@ -1909,7 +1909,7 @@ function saveData() {
       settledMonths: S.settledMonths,
       events: S.events,
       salesTarget: S.salesTarget,
-      customCategoryMap: S.customCategoryMap, amountMap: S.amountMap, mapVer: 2, kwVer: 2,
+      customCategoryMap: S.customCategoryMap, amountMap: S.amountMap, mapVer: 2, kwVer: 3,
       categoryKeywords: Object.fromEntries(Object.entries(CATEGORIES).map(([k,v])=>[k,v.keywords])),
       transactions: S.transactions,
       extraIncome: S.extraIncome,
@@ -1973,7 +1973,7 @@ function loadData() {
     if (d.salesTarget != null) S.salesTarget = d.salesTarget;
     if (d.customCategoryMap && d.mapVer === 2) S.customCategoryMap = d.customCategoryMap;
     if (d.amountMap && d.mapVer === 2) S.amountMap = d.amountMap;
-    if (d.categoryKeywords && d.kwVer === 2) Object.entries(d.categoryKeywords).forEach(([k,v])=>{ if(CATEGORIES[k]) CATEGORIES[k].keywords=kwText(v); });
+    if (d.categoryKeywords && d.kwVer === 3) Object.entries(d.categoryKeywords).forEach(([k,v])=>{ if(CATEGORIES[k]) CATEGORIES[k].keywords=kwText(v); });
     if (d.transactions) S.transactions = d.transactions;
     if (d.extraIncome) { S.extraIncome = d.extraIncome; Object.keys(S.extraIncome).forEach(m => ensureEIA(parseInt(m))); }
     if (d.extraExpense) S.extraExpense = d.extraExpense;
