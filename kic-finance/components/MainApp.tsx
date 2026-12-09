@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v35-layout
+// build: 20261209-v36-learn25
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -629,7 +629,7 @@ function syncCategories() {
   Object.assign(CATEGORIES, next);
 }
 syncCategories();
-function catRule(k) { const v = CATEGORIES[k]; if (!v) return ''; return k === 'advance' ? '출금액 → 가수금 지출, 입금액 → 가수금 입금 (대표자: 25일 급여 금액 비교)' : (v.dir === 'in' ? '입금액 → ' : '출금액 → ') + v.label; }
+function catRule(k) { const v = CATEGORIES[k]; if (!v) return ''; return k === 'advance' ? '출금액 → 가수금 지출, 입금액 → 가수금 입금 (대표자 지급은 날짜별로 학습한 분류를 따름)' : (v.dir === 'in' ? '입금액 → ' : '출금액 → ') + v.label; }
 const isInCat = k => !!(CATEGORIES[k] && CATEGORIES[k].dir === 'in');
 
 function initEventYearSelect() {}
@@ -1387,7 +1387,7 @@ function _parseDateTime(raw){
 }
 
 // 파일 읽기(반영하지 않음): 거래 목록 + 월말 결산 잔고 계산
-const SALARY_PEOPLE = ['김시형','이지희'], PAYDAY = 25;
+const SALARY_PEOPLE = ['김시형','이지희'];
 // 직원 판단: 기재내용이 한글 2~4자 사람 이름처럼 보이고(회사·기관 단어 제외), 키워드·학습된 분류가 없는 출금
 const ORG_WORDS = /(은행|보험|공단|학교|학원|회사|주식|카드|협회|통신|전력|가스|세무|센터|병원|약국|마트|식당|여행|운수|렌터카|국고|지로|이체)/;
 function isPersonPay(detail, desc, key, out) {
@@ -1445,15 +1445,11 @@ function extractTx(rows) {
     const key=(detail+' '+textCols([colDesc,colDetail]).join(' ')).trim()||desc;
     const amt=inc||out, kl=key.toLowerCase();
     const sp=SALARY_PEOPLE.some(function(n){ return (desc+' '+detail+' '+extraTxt).indexOf(n)>=0; });
-    const emp=isPersonPay(detail, desc, key, out);
-    const salList=S.amountMap[kl+'#급여'], salOK=!(salList&&salList.length)||amtNear(salList,out);
-    const pay25=(emp||sp)&&out>0&&_day===PAYDAY;
-    const rule25=pay25&&salOK;
+    const emp=isPersonPay(detail, desc, key, out)||(sp&&out>0);
     const dayList=S.amountMap[kl+'#d'+_day];
     let amtDiff;
-    if(pay25&&!salOK) amtDiff=salList[salList.length-1];
-    else if(!rule25&&dayList&&dayList.length&&!amtNear(dayList,amt)) amtDiff=dayList[dayList.length-1];
-    const lk=(emp&&!rule25)?key+'#기타':key+'#d'+_day;
+    if(dayList&&dayList.length&&!amtNear(dayList,amt)) amtDiff=dayList[dayList.length-1];
+    const lk=key+'#d'+_day;
     let cat;
     if(colCat>=0){
       const rawCat=String(r[colCat]||'').trim();
@@ -1472,15 +1468,14 @@ function extractTx(rows) {
       // 키워드에 안 걸린 입금은 수입으로 (출금은 기타지출 유지)
       if(cat==='misc' && inc>0 && out===0) cat='income';
       if(cat==='deposit' && out>0) cat='refund';
-      // 대표자 급여/가수금 규칙: 매월 25일 지급은 급여, 그 외 지급·입금은 가수금
-      if(rule25) cat='salary';
-      if(sp){ if(out>0) cat=rule25?'salary':'advance'; else if(inc>0) cat='advance'; }
+      // 대표자: 입금은 가수금, 지급은 학습된 분류(날짜별)를 따르고 없으면 확인 요청
+      if(sp&&inc>0&&out===0) cat='advance';
     }
         const origCat = cat;
     const mism = isInCat(cat) ? (out>0&&inc===0) : (cat==='advance' ? false : (inc>0&&out===0));
     if (mism) cat = (inc>0&&out===0) ? 'income' : 'misc';
-    const note = amtDiff!==undefined ? ((pay25?'25일 급여':'학습 금액')+' 기준 '+amtDiff.toLocaleString()+'원과 차이') : (mism?'입출금 방향과 분류 불일치':'');
-    txList.push({ month:dt.m, desc, detail, key, lk, emp, sp, rule25, amtDiff, note, mism, origCat, day:_day, out, inc, cat, rowIdx:i, extra: extraTxt });
+    const note = amtDiff!==undefined ? ('학습 금액 기준 '+amtDiff.toLocaleString()+'원과 차이') : (mism?'입출금 방향과 분류 불일치':'');
+    txList.push({ month:dt.m, desc, detail, key, lk, emp, sp, amtDiff, note, mism, origCat, day:_day, out, inc, cat, rowIdx:i, extra: extraTxt });
   }
 
   // 월말 결산 잔고 = 그 달 마지막 거래일의 마지막 거래 후 잔액
@@ -1624,10 +1619,10 @@ function loadStep2(file) {
 function compareLearn(txList) {
   const g = {};
   txList.forEach(function(t){
-    if (t.mism || t.rule25) return;
+    if (t.mism) return;
     const key = (t.lk || t.key || t.desc || '').toLowerCase();
     if (!key.trim()) return;
-    const o = g[key] || (g[key] = { desc: (t.key || t.desc) + (/#d(\\d+)$/.test(t.lk || '') ? ' (' + RegExp.$1 + '일)' : (t.lk && t.lk !== t.key ? ' (25일 외 개인 지급)' : '')), emp: !!t.emp, n: 0, inc: 0, out: 0, cats: {}, known: S.customCategoryMap[key] !== undefined || S.customCategoryMap[key.replace(/#d\\d+$/, '')] !== undefined, prev: null, det: {} });
+    const o = g[key] || (g[key] = { desc: (t.key || t.desc) + (/#d(\\d+)$/.test(t.lk || '') ? ' (' + RegExp.$1 + '일)' : ''), emp: !!t.emp, n: 0, inc: 0, out: 0, cats: {}, known: S.customCategoryMap[key] !== undefined || S.customCategoryMap[key.replace(/#d\\d+$/, '')] !== undefined, prev: null, det: {} });
     if (o.prev === null) { let p = categorize(t.lk || t.key || t.desc, ''); if (p === 'misc' && t.inc > 0 && t.out === 0) p = 'income'; if (p === 'deposit' && t.out > 0) p = 'refund'; o.prev = S.customCategoryMap[key] !== undefined ? S.customCategoryMap[key] : p; }
     const dk = (t.detail || t.desc || '').trim(); o.det[dk] = (o.det[dk] || 0) + 1;
     o.amt = (o.amt || 0) + (t.inc || t.out); o.n++; o.inc += t.inc; o.out += t.out; o.cats[t.cat] = (o.cats[t.cat] || 0) + 1;
@@ -1645,8 +1640,6 @@ function compareLearn(txList) {
     info[key] = { kind: o.prev !== cat ? '변경' : (o.known ? '동일' : '신규'), prev: lab(o.prev) };
     if (o.prev !== cat) rows.push({ kind: '변경', o, prev: lab(o.prev), now: lab(cat) });
   });
-  { const sal = {}; txList.forEach(function(t){ if (t.rule25 && t.cat === 'salary') { const k = (t.key || t.desc || '').toLowerCase() + '#급여'; (sal[k] || (sal[k] = [])).push(t.out); } });
-    Object.keys(sal).forEach(function(k){ const mean = Math.round(sal[k].reduce((a, b) => a + b, 0) / sal[k].length), arr = S.amountMap[k] || []; if (arr.length && amtNear([arr[arr.length - 1]], mean)) arr[arr.length - 1] = mean; else arr.push(mean); S.amountMap[k] = arr.slice(-3); }); }
   Object.keys(bases).forEach(function(bk){ const cs = Object.keys(bases[bk]); if (cs.length === 1) S.customCategoryMap[bk] = cs[0]; });
   const ord = { '확인필요': 0, '충돌': 1, '변경': 2, '신규': 3 };
   rows.sort((a, b) => ord[a.kind] - ord[b.kind] || (b.o.inc + b.o.out) - (a.o.inc + a.o.out));
@@ -1655,12 +1648,11 @@ function compareLearn(txList) {
 function renderCompare(cmp, st, txList) {
   const box = document.getElementById('step2-compare');
   const lab = k => (CATEGORIES[k] && CATEGORIES[k].label) || k;
-  const color = { '금액확인': '#facc15', '방향확인': '#ef4444', '확인필요': '#fb923c', '충돌': '#f87171', '변경': '#fbbf24', '신규': '#38bdf8', '급여규칙': '#a78bfa', '동일': '#64748b' };
-  const ord = { '방향확인': 0, '금액확인': 1, '확인필요': 2, '충돌': 3, '변경': 4, '신규': 5, '급여규칙': 6, '동일': 7 };
+  const color = { '금액확인': '#facc15', '방향확인': '#ef4444', '확인필요': '#fb923c', '충돌': '#f87171', '변경': '#fbbf24', '신규': '#38bdf8', '동일': '#64748b' };
+  const ord = { '방향확인': 0, '금액확인': 1, '확인필요': 2, '충돌': 3, '변경': 4, '신규': 5, '동일': 6 };
   const list = (txList || []).map(function(t, i){
     const key = (t.lk || t.key || t.desc || '').toLowerCase();
     let inf = cmp.info[key];
-    if (t.rule25) inf = { kind: '급여규칙', prev: '-' };
     if (t.amtDiff !== undefined && !t.mism) inf = { kind: '금액확인', prev: (inf.prev === '-' ? '' : inf.prev + ' · ') + '기준 ' + t.amtDiff.toLocaleString() + '원' };
     if (t.mism) inf = { kind: '방향확인', prev: '입력: ' + lab(t.origCat) };
     if (!inf) inf = { kind: '동일', prev: '-' };
@@ -1669,7 +1661,7 @@ function renderCompare(cmp, st, txList) {
   const cnt = k => list.filter(r => r.kind === k).length;
   const th = x => \`<th style="padding:4px 6px;background:#252840;color:#94a3b8;text-align:left;position:sticky;top:0">\${x}</th>\`;
   box.innerHTML = \`<div style="margin-top:10px;font-size:12px;font-weight:700;color:#e2e8f0">🔎 건별 분류 내역 (전체 \${list.length}건 · 방향확인 \${cnt('방향확인')} · 금액확인 \${cnt('금액확인')} · 확인필요 \${cnt('확인필요')} · 충돌 \${cnt('충돌')} · 변경 \${cnt('변경')} · 신규 \${cnt('신규')})</div>
-    <div style="font-size:10px;color:#94a3b8;margin:3px 0 6px">이 파일의 분류는 기본 데이터로 저장되어 다음 업로드부터 자동 적용됩니다. 확인필요(사람 이름 수취인의 25일 외 지급인데 항목을 모르는 건)와 충돌(같은 항목이 다르게 분류됨)은 저장하지 않았습니다. 확인필요는 엑셀 카테고리 열에 항목을 적어 다시 올려주세요. 금액확인은 같은 기재내용·같은 날짜로 학습한 금액(25일 급여 포함)과 20% 넘게 차이 나는 건입니다. 방향확인은 입금인데 지출 분류이거나 지급인데 수입 분류인 건으로, 금액은 입금→수입, 지급→기타지출로 배분했고 학습은 하지 않았습니다. 카테고리를 고쳐 다시 올려주세요.</div>\`
+    <div style="font-size:10px;color:#94a3b8;margin:3px 0 6px">이 파일의 분류는 기본 데이터로 저장되어 다음 업로드부터 자동 적용됩니다. 확인필요(사람 이름 수취인에게 지급했는데 아직 학습된 항목이 없는 건)와 충돌(같은 항목이 다르게 분류됨)은 저장하지 않았습니다. 확인필요는 엑셀 카테고리 열에 항목을 적어 다시 올려주세요. 금액확인은 같은 기재내용·같은 날짜로 학습한 금액과 20% 넘게 차이 나는 건입니다. 방향확인은 입금인데 지출 분류이거나 지급인데 수입 분류인 건으로, 금액은 입금→수입, 지급→기타지출로 배분했고 학습은 하지 않았습니다. 카테고리를 고쳐 다시 올려주세요.</div>\`
     + (list.length ? \`<div style="max-height:78vh;overflow:auto"><table style="width:100%;font-size:11px;border-collapse:collapse"><thead><tr>\${['구분','기재내용','날짜','금액','기존 분류','확정 분류'].map(th).join('')}</tr></thead><tbody>\`
     + list.map(r => { const t = r.t, isIn = t.inc > 0 && t.out === 0;
       return \`<tr style="border-bottom:1px solid #1e2135"><td style="padding:4px 6px;color:\${color[r.kind]};font-weight:700;white-space:nowrap">\${r.kind}</td><td style="padding:4px 6px;text-align:left">\${t.key || t.desc}</td><td style="padding:4px 6px;text-align:left;white-space:nowrap">\${t.month}월 \${t.day}일</td><td style="padding:4px 6px;text-align:right;color:\${isIn ? '#34d399' : '#f87171'}">\${isIn ? '+' : '-'}\${(t.inc || t.out).toLocaleString()}</td><td style="padding:4px 6px;text-align:left">\${r.prev}</td><td style="padding:4px 6px;text-align:left">\${lab(t.cat)}</td></tr>\`; }).join('')
