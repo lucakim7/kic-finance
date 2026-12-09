@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v40-monthend
+// build: 20261209-v41-vendors
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -615,7 +615,7 @@ const S = {
 
 // 업로드 분류 = 현금흐름표 항목(getIncRowDefs/getExpRowDefs)을 그대로 따름. 현금흐름 항목을 바꾸면 여기도 자동 반영.
 const CAT_ROW = { transport:'bus', tuitionin:'ann', deposit:'dep', income:'other', advance:'short' }; // 업로드 id → 현금흐름 행 id
-const CAT_KW = { salary:'급여,월급,인건비,salary,wages', tax:'세금,보험,사회보험,국민연금,건강보험,고용보험,산재', teacher:'강사,강의,lecture,tutor', office:'임대,월세,rent,사무실,려산에이엠', dorm:'외부기숙사,기숙사 임대,기숙사임대,마곡대방,디엠시티', tuition:'학교,학비,등록금,tuition,납부', dormfee:'기숙,dormitory,숙소', meals:'급식,조식,중식,석식,식사,식비,meal,식당,구내', transport:'버스,교통,transport', card:'법인카드', car:'차량,주유,톨게이트,하이패스', promo:'홍보,행사,출장,문화체험', deposit:'보증금', tuitionin:'연간비,학부모,수납', income:'입금,fee' };
+const CAT_KW = { salary:'급여,월급,인건비,salary,wages', tax:'세금,보험,사회보험,국민연금,건강보험,고용보험,산재', teacher:'강사,강의,lecture,tutor', office:'임대,월세,rent,사무실,려산에이엠', dorm:'외부기숙사,기숙사 임대,기숙사임대,마곡대방,디엠시티,아토즈,차진선', tuition:'학교,학비,등록금,tuition,납부', dormfee:'기숙,dormitory,숙소', meals:'급식,조식,중식,석식,식사,식비,meal,식당,구내', transport:'버스,교통,transport', card:'법인카드,현대카드', car:'차량,주유,톨게이트,하이패스', promo:'홍보,행사,출장,문화체험', deposit:'보증금', tuitionin:'연간비,학부모,수납', income:'입금,fee' };
 const CAT_PRIORITY = ['deposit','refund','dorm','dormfee','car','card','promo','meals'];
 const CATEGORIES = {};
 function syncCategories() {
@@ -1446,7 +1446,7 @@ function extractTx(rows) {
     const _dim=new Date(Date.UTC(new Date(dt.ts).getUTCFullYear(),new Date(dt.ts).getUTCMonth()+1,0)).getUTCDate();
     const lk=key+'#d'+(_day===_dim?99:_day); // 말일은 달마다 28~31일이라 하나로 묶어 학습
     let cat, ask=false, sug='', blank=false;
-    const guess=function(n){ let g=categorize(n,'',true); if(g==='misc') g=categorize(lk,''); if(g==='misc'&&inc>0&&out===0) g='income'; if(g==='deposit'&&out>0) g='refund'; return g; };
+    const guess=function(n){ let g=categorize(n,'',true); if(g==='misc') g=categorize(lk,''); if(g==='misc'&&inc>0&&out===0) g='income'; if(g==='deposit'&&out>0) g='refund'; if(sp&&out>0&&g==='misc') g='advance'; return g; };
     if(colCat>=0){
       const rawCat=String(r[colCat]||'').trim();
       const byLabel=Object.entries(CATEGORIES).find(([,v])=>v.label===rawCat);
@@ -1462,6 +1462,7 @@ function extractTx(rows) {
     } else {
       cat=categorize(lk, '');
       blank=cat==='misc';
+      if(sp&&out>0&&cat==='misc'){ cat='advance'; blank=false; } // 대표자 지급: 학습된 분류가 없으면 가수금
       // 키워드에 안 걸린 입금은 수입으로 (출금은 기타지출 유지)
       if(cat==='misc' && inc>0 && out===0) cat='income';
       if(cat==='deposit' && out>0) cat='refund';
@@ -1905,7 +1906,7 @@ function saveData() {
       settledMonths: S.settledMonths,
       events: S.events,
       salesTarget: S.salesTarget,
-      customCategoryMap: S.customCategoryMap, mapVer: 2, kwVer: 5,
+      customCategoryMap: S.customCategoryMap, mapVer: 2, kwVer: 7,
       categoryKeywords: Object.fromEntries(Object.entries(CATEGORIES).map(([k,v])=>[k,v.keywords])),
       transactions: S.transactions,
       extraIncome: S.extraIncome,
@@ -1968,7 +1969,7 @@ function loadData() {
     if (d.events) S.events = d.events;
     if (d.salesTarget != null) S.salesTarget = d.salesTarget;
     if (d.customCategoryMap && d.mapVer === 2) S.customCategoryMap = d.customCategoryMap;
-    if (d.categoryKeywords && d.kwVer === 5) Object.entries(d.categoryKeywords).forEach(([k,v])=>{ if(CATEGORIES[k]) CATEGORIES[k].keywords=kwText(v); });
+    if (d.categoryKeywords && d.kwVer === 7) Object.entries(d.categoryKeywords).forEach(([k,v])=>{ if(CATEGORIES[k]) CATEGORIES[k].keywords=kwText(v); });
     if (d.transactions) S.transactions = d.transactions;
     if (d.extraIncome) { S.extraIncome = d.extraIncome; Object.keys(S.extraIncome).forEach(m => ensureEIA(parseInt(m))); }
     if (d.extraExpense) S.extraExpense = d.extraExpense;
