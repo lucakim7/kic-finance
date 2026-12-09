@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v32-cleanup
+// build: 20261209-v33-teacher-alias
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -1391,7 +1391,7 @@ function isPersonPay(detail, desc, key, out) {
   return out > 0 && /^[가-힣]{2,4}$/.test(nm) && !ORG_WORDS.test(nm) && categorize(nm, '') === 'misc';
 }
 // 엑셀 카테고리 열에 현금흐름표 이름으로 적힌 경우도 인식 (공백 제거 후 비교)
-const CAT_ALIAS = { '외부기숙사비':'dorm','외부기숙사임대료':'dorm','외부기숙사':'dorm','외부':'dorm','통학버스비':'transport','통학버스':'transport','교통비':'transport','법인차량':'car','법인차량비':'car','법인카드':'card','사무실임대료':'office','임대료':'office','기타수입':'income','수입':'income','기타지출':'misc','행사비':'promo','홍보':'promo','홍보및행사비':'promo','홍보및출장비':'promo','행사비및문화체험':'promo','가수금출금':'advance','가수금입금':'advance','가수금지출':'advance','가수금수입':'advance','급식비':'meals','급식':'meals','급식·기타':'meals','세금및보험료':'tax','세금보험':'tax','세금·보험':'tax','강사료':'teacher','한국어강사료':'teacher','학비(학교)':'tuition','학비(수업료,운영지원비)':'tuition','직원급여':'salary','학비수입':'tuitionin','학비입금':'tuitionin','학생보증금입금':'deposit','보증금입금':'deposit','학생보증금출금':'refund','보증금출금':'refund' };
+const CAT_ALIAS = { '외부기숙사비':'dorm','외부기숙사임대료':'dorm','외부기숙사':'dorm','외부':'dorm','통학버스비':'transport','통학버스':'transport','교통비':'transport','법인차량':'car','법인차량비':'car','법인카드':'card','사무실임대료':'office','임대료':'office','기타수입':'income','수입':'income','기타지출':'misc','행사비':'promo','홍보':'promo','홍보및행사비':'promo','홍보및출장비':'promo','행사비및문화체험':'promo','가수금출금':'advance','가수금입금':'advance','가수금지출':'advance','가수금수입':'advance','급식비':'meals','급식':'meals','급식·기타':'meals','세금및보험료':'tax','세금보험':'tax','세금·보험':'tax','강사료':'teacher','강사비':'teacher','한국어강사료':'teacher','한국어강사비':'teacher','학비(학교)':'tuition','학비(수업료,운영지원비)':'tuition','직원급여':'salary','학비수입':'tuitionin','학비입금':'tuitionin','학생보증금입금':'deposit','보증금입금':'deposit','학생보증금출금':'refund','보증금출금':'refund' };
 function extractTx(rows) {
   let colReview=-1, headerIdx=-1, colDate=-1, colDesc=-1, colDetail=-1, colOut=-1, colIn=-1, colAmt=-1, colBal=-1, colCat=-1;
   for(let i=0;i<Math.min(10,rows.length);i++){
@@ -1461,6 +1461,7 @@ function extractTx(rows) {
       else if(/^(학생)?보증금$/.test(rawCat.replace(/\\s/g,''))) cat=(inc>0&&out===0)?'deposit':'refund';
       else if(rawCat.replace(/\\s/g,'')==='학비') cat=(inc>0&&out===0)?'tuitionin':'tuition';
       else if(CAT_ALIAS[rawCat.replace(/\\s/g,'')]) cat=CAT_ALIAS[rawCat.replace(/\\s/g,'')];
+      else if((cat=categorize(rawCat,'',true))!=='misc'&&isInCat(cat)===(inc>0&&out===0)){}
       else { cat=(inc>0&&out===0)?'income':'misc'; unknown[rawCat]=(unknown[rawCat]||0)+1; }
     } else {
       cat=categorize(lk, '', amtDiff!==undefined);
