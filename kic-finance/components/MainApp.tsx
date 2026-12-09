@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v54-layout
+// build: 20261209-v55-nodefault
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -1696,6 +1696,8 @@ function loadYearSnapshot(year) {
     if (d.startBalance != null) S.startBalance = d.startBalance;
     if (d.actualData) S.actualData = d.actualData;
     S.prevGrad = d.prevGrad != null ? d.prevGrad : 0;
+  } else if (year !== THIS_YEAR) {
+    Object.values(S.students).forEach(o=>{ o.val=0; }); S.prevGrad = 0;
   }
 }
 
