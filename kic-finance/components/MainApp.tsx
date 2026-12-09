@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v8-sidebar-save
+// build: 20261209-v9-settle-year
 import { useEffect, useRef, useState } from 'react'
 import { Profile } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -282,7 +282,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
             </tr>
           </tbody>
         </table>
-        <div style="display:flex;align-items:center;gap:8px;margin-top:8px"><button onclick="saveGrades()" style="background:#10b981;color:white;border:none;border-radius:5px;padding:6px 18px;font-size:12px;cursor:pointer;font-weight:700">💾 저장</button><span id="grade-save-status" style="font-size:10px;color:#94a3b8"></span></div>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:8px"><button onclick="saveGrades()" style="background:#10b981;color:white;border:none;border-radius:5px;padding:6px 18px;font-size:12px;cursor:pointer;font-weight:700;white-space:nowrap;flex:none">💾 저장</button><span id="grade-save-status" style="font-size:10px;color:#94a3b8"></span></div>
       </div>
       </div>
       <div class="card">
@@ -757,18 +757,20 @@ function renderEventList() {
     let subText = '';
     if (ev.type === 'income' || ev.type === 'expense') subText = \`\${(ev.effects.amount||0).toLocaleString()}원\`;
     else subText = \`보증금 \${(ev.effects.deposit||0).toLocaleString()}원 / 월세 \${(ev.effects.monthly||0).toLocaleString()}원\`;
-    return \`<div class="event-item">
+    const stl = isSettledYM(ev.year, ev.month);
+    return \`<div class="event-item"\${stl?' style="opacity:.55"':''}>
       <div class="event-item-info">
         <div class="event-item-title">\${ev.year}년 \${ev.month}월 &nbsp;<span class="event-item-badge \${typeMap[ev.type]}">\${labelMap[ev.type]}</span></div>
-        <div class="event-item-sub">\${ev.description || subText} · \${subText}</div>
+        <div class="event-item-sub"\${stl?' style="text-decoration:line-through"':''}>\${ev.description || subText} · \${subText}</div>\${stl?'<div style="font-size:10px;color:#f87171">취소 표시: 정산 완료된 달이라 반영되지 않음</div>':''}
       </div>
       <button class="btn-del-event" onclick="removeEvent(\${i})">삭제</button>
     </div>\`;
   }).join('');
 }
 
+const isSettledYM = (y, m) => y === 2026 && !!S.settledMonths[m];
 function getEventEffects(year, month) {
-  if (S.settledMonths[month]) return { incomeBonus: 0, expenseBonus: 0, rentDelta: 0 };
+  if (isSettledYM(year, month)) return { incomeBonus: 0, expenseBonus: 0, rentDelta: 0 };
   const evs = S.events.filter(ev => ev.year === year && ev.month === month);
   let incomeBonus = 0, expenseBonus = 0, rentDelta = 0;
   evs.forEach(ev => {
@@ -783,7 +785,7 @@ function getEventEffects(year, month) {
 function getRentAdjustment(year, upToMonth) {
   let delta = 0;
   S.events.forEach(ev => {
-    if (ev.year !== year || ev.month > upToMonth || S.settledMonths[ev.month]) return;
+    if (ev.year !== year || ev.month > upToMonth || isSettledYM(year, ev.month)) return;
     if (ev.type === 'rent_end') delta -= ev.effects.monthly || 0;
     if (ev.type === 'rent_start') delta += ev.effects.monthly || 0;
   });
@@ -896,7 +898,7 @@ function calc() {
       if (Math.abs(expDiff)>100) alerts.push({type:expDiff>0?'warn':'ok',msg:\`지출 \${expDiff>0?'+':''}\${Math.round(expDiff/10)/10}백만\`});
     }
 
-    const monthEvents = S.events.filter(ev => ev.year === S.viewYear && ev.month === m && !S.settledMonths[m]);
+    const monthEvents = S.events.filter(ev => ev.year === S.viewYear && ev.month === m && !isSettledYM(ev.year, m));
 
     rows.push({ m, isActual:!!ad, isSettled, bal, net:rowNet,
       dep:rowDep, ann:rowAnn, short:rowShort, other:rowOther, totalInc:rowInc,
@@ -1099,19 +1101,23 @@ function renderDashboard(r) {
       .reduce((s,e)=>s+(e.amount||0),0);
 
     // 변동사항(이벤트)은 개별 내역으로, 나머지 금액은 예상 수입/예상 지출로 합산
-    const vi = [], ve = [];
-    if (!row.isActual) {
+    const vi = [], ve = [], ci = [], ce = [];
+    if (!row.isActual || isSettledYM(S.viewYear, m)) {
       S.events.forEach(ev => {
         if (ev.year !== S.viewYear) return;
         const e = ev.effects || {};
         const nm = ev.description || e.name || '물건';
-        if (ev.month === m && !S.settledMonths[m]) {
+        if (ev.month === m && isSettledYM(ev.year, m)) {
+          const ca = ev.effects.amount || ev.effects.deposit || ev.effects.monthly || 0;
+          (ev.type === 'income' || ev.type === 'rent_end' ? ci : ce).push(\`<s style="color:#64748b">\${ev.description || nm} \${ca.toLocaleString()}</s> <span style="color:#64748b">취소(정산완료)</span>\`);
+        }
+        if (ev.month === m && !isSettledYM(ev.year, m)) {
           if (ev.type === 'income' && e.amount) vi.push([ev.description || '일시 수입', e.amount]);
           if (ev.type === 'expense' && e.amount) ve.push([ev.description || '일시 지출', e.amount]);
           if (ev.type === 'rent_end' && e.deposit) vi.push([nm + ' 보증금 회수', e.deposit]);
           if (ev.type === 'rent_start' && e.deposit) ve.push([nm + ' 보증금 지급', e.deposit]);
         }
-        if (ev.month <= m && !S.settledMonths[ev.month]) {
+        if (ev.month <= m && !isSettledYM(ev.year, ev.month)) {
           if (ev.type === 'rent_end' && e.monthly) ve.push([ev.description || ((e.name || '물건') + ' 월세'), -e.monthly]);
           if (ev.type === 'rent_start' && e.monthly) ve.push([ev.description || ((e.name || '물건') + ' 월세'), e.monthly]);
         }
@@ -1125,6 +1131,7 @@ function renderDashboard(r) {
     vi.forEach(x => incLines.push(vLine('#a78bfa', x)));
     if (baseExp !== 0) expLines.push(\`<span style="color:#f87171">예상 지출</span> \${baseExp.toLocaleString()}\`);
     ve.forEach(x => expLines.push(vLine('#fb923c', x)));
+    ci.forEach(t => incLines.push(t)); ce.forEach(t => expLines.push(t));
     const incText = incLines.join('<br>') || '-';
     const expText = expLines.join('<br>') || '-';
 
@@ -1911,7 +1918,7 @@ function updateSaveStatus(justSaved) {
     const cur = S.yearData[S.viewYear];
     dirty = !(sv[S.viewYear] && cur && JSON.stringify(sv[S.viewYear].students) === JSON.stringify(cur.students) && (sv[S.viewYear].prevGrad||0) === (cur.prevGrad||0));
   } catch(e) {}
-  el.innerHTML = dirty ? '<span style="color:#fbbf24">⚠ 저장 안 됨 (새로 열면 이전 저장값으로 돌아갑니다)</span>' : (justSaved ? '<span style="color:#34d399">✅ 저장되었습니다</span>' : '<span style="color:#34d399">저장됨</span>');
+  el.innerHTML = dirty ? '<span style="color:#fbbf24;white-space:nowrap">저장 안됨</span>' : (justSaved ? '<span style="color:#34d399;white-space:nowrap">저장됨</span>' : '<span style="color:#34d399;white-space:nowrap">저장됨</span>');
 }
 const _origRender6 = render;
 render = function() { _origRender6(); updateSaveStatus(); };
