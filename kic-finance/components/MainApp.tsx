@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v38-no-amt20
+// build: 20261209-v39-ask
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -1444,21 +1444,23 @@ function extractTx(rows) {
     const sp=SALARY_PEOPLE.some(function(n){ return (desc+' '+detail+' '+extraTxt).indexOf(n)>=0; });
     const emp=isPersonPay(detail, desc, key, out)||(sp&&out>0);
     const lk=key+'#d'+_day;
-    let cat;
+    let cat, ask=false, sug='', blank=false;
+    const guess=function(n){ let g=categorize(n,'',true); if(g==='misc') g=categorize(lk,''); if(g==='misc'&&inc>0&&out===0) g='income'; if(g==='deposit'&&out>0) g='refund'; return g; };
     if(colCat>=0){
       const rawCat=String(r[colCat]||'').trim();
       const byLabel=Object.entries(CATEGORIES).find(([,v])=>v.label===rawCat);
       if(rawCat.replace(/\\s/g,'')==='학비') cat=(inc>0&&out===0)?'tuitionin':'tuition';
       else if(byLabel) cat=byLabel[0];
-      else if(!rawCat) cat='misc';
+      else if(!rawCat){ cat=(inc>0&&out===0)?'income':'misc'; ask=true; sug=guess(rawCat); }
       else if(CATEGORIES[rawCat]) cat=rawCat;
       else if(/^(학생)?보증금$/.test(rawCat.replace(/\\s/g,''))) cat=(inc>0&&out===0)?'deposit':'refund';
       else if(rawCat.replace(/\\s/g,'')==='학비') cat=(inc>0&&out===0)?'tuitionin':'tuition';
       else if(CAT_ALIAS[rawCat.replace(/\\s/g,'')]) cat=CAT_ALIAS[rawCat.replace(/\\s/g,'')];
       else if((cat=categorize(rawCat,'',true))!=='misc'&&isInCat(cat)===(inc>0&&out===0)){}
-      else { cat=(inc>0&&out===0)?'income':'misc'; unknown[rawCat]=(unknown[rawCat]||0)+1; }
+      else { cat=(inc>0&&out===0)?'income':'misc'; ask=true; sug=guess(rawCat); unknown[rawCat]=(unknown[rawCat]||0)+1; }
     } else {
       cat=categorize(lk, '');
+      blank=cat==='misc';
       // 키워드에 안 걸린 입금은 수입으로 (출금은 기타지출 유지)
       if(cat==='misc' && inc>0 && out===0) cat='income';
       if(cat==='deposit' && out>0) cat='refund';
@@ -1469,7 +1471,7 @@ function extractTx(rows) {
     const mism = isInCat(cat) ? (out>0&&inc===0) : (cat==='advance' ? false : (inc>0&&out===0));
     if (mism) cat = (inc>0&&out===0) ? 'income' : 'misc';
     const note = mism?'입출금 방향과 분류 불일치':'';
-    txList.push({ month:dt.m, desc, detail, key, lk, emp, sp, note, mism, origCat, day:_day, out, inc, cat, rowIdx:i, extra: extraTxt });
+    txList.push({ month:dt.m, desc, detail, key, lk, emp, sp, note, ask, sug, blank, mism, origCat, day:_day, out, inc, cat, rowIdx:i, extra: extraTxt });
   }
 
   // 월말 결산 잔고 = 그 달 마지막 거래일의 마지막 거래 후 잔액
@@ -1548,7 +1550,7 @@ function downloadClassified() {
   for(let i=hi+1;i<_step1Rows.length;i++){
     const row=pad(_step1Rows[i]);
     const t=byRow[i];
-    row.push(t?(catLabel[t.cat]||t.cat):''); row.push(t?t.note:'');
+    row.push(t&&!t.blank?(catLabel[t.cat]||t.cat):''); row.push(t?t.note:'');
     out.push(row);
   }
   const sm=summarizeTx(res.txList,res.balByMonth,res.balInfo);
@@ -1613,7 +1615,7 @@ function loadStep2(file) {
 function compareLearn(txList) {
   const g = {};
   txList.forEach(function(t){
-    if (t.mism) return;
+    if (t.mism || t.ask) return;
     const key = (t.lk || t.key || t.desc || '').toLowerCase();
     if (!key.trim()) return;
     const o = g[key] || (g[key] = { desc: (t.key || t.desc) + (/#d(\\d+)$/.test(t.lk || '') ? ' (' + RegExp.$1 + '일)' : ''), emp: !!t.emp, n: 0, inc: 0, out: 0, cats: {}, known: S.customCategoryMap[key] !== undefined || S.customCategoryMap[key.replace(/#d\\d+$/, '')] !== undefined, prev: null, det: {} });
@@ -1646,6 +1648,7 @@ function renderCompare(cmp, st, txList) {
   const list = (txList || []).map(function(t, i){
     const key = (t.lk || t.key || t.desc || '').toLowerCase();
     let inf = cmp.info[key];
+    if (t.ask) inf = { kind: '확인필요', prev: '-' };
     if (t.mism) inf = { kind: '방향확인', prev: '입력: ' + lab(t.origCat) };
     if (!inf) inf = { kind: '동일', prev: '-' };
     return { i, t, kind: inf.kind, prev: inf.prev };
@@ -1653,10 +1656,10 @@ function renderCompare(cmp, st, txList) {
   const cnt = k => list.filter(r => r.kind === k).length;
   const th = x => \`<th style="padding:4px 6px;background:#252840;color:#94a3b8;text-align:left;position:sticky;top:0">\${x}</th>\`;
   box.innerHTML = \`<div style="margin-top:10px;font-size:12px;font-weight:700;color:#e2e8f0">🔎 건별 분류 내역 (전체 \${list.length}건 · 방향확인 \${cnt('방향확인')} · 확인필요 \${cnt('확인필요')} · 충돌 \${cnt('충돌')} · 변경 \${cnt('변경')} · 신규 \${cnt('신규')})</div>
-    <div style="font-size:10px;color:#94a3b8;margin:3px 0 6px">이 파일의 분류는 기본 데이터로 저장되어 다음 업로드부터 자동 적용됩니다. 확인필요(사람 이름 수취인에게 지급했는데 아직 학습된 항목이 없는 건)와 충돌(같은 항목이 다르게 분류됨)은 저장하지 않았습니다. 확인필요는 엑셀 카테고리 열에 항목을 적어 다시 올려주세요. 방향확인은 입금인데 지출 분류이거나 지급인데 수입 분류인 건으로, 금액은 입금→수입, 지급→기타지출로 배분했고 학습은 하지 않았습니다. 카테고리를 고쳐 다시 올려주세요.</div>\`
+    <div style="font-size:10px;color:#94a3b8;margin:3px 0 6px">이 파일의 분류는 기본 데이터로 저장되어 다음 업로드부터 자동 적용됩니다. 확인필요(카테고리가 비어 있거나 알 수 없는 건, 사람 이름 수취인에게 지급했는데 아직 학습된 항목이 없는 건 — 확정 분류 칸에 제 의견을 적었으니 확인 후 엑셀 카테고리 열에 적어 다시 올려주세요)와 충돌(같은 항목이 다르게 분류됨)은 저장하지 않았습니다. 확인필요는 엑셀 카테고리 열에 항목을 적어 다시 올려주세요. 방향확인은 입금인데 지출 분류이거나 지급인데 수입 분류인 건으로, 금액은 입금→수입, 지급→기타지출로 배분했고 학습은 하지 않았습니다. 카테고리를 고쳐 다시 올려주세요.</div>\`
     + (list.length ? \`<div style="max-height:78vh;overflow:auto"><table style="width:100%;font-size:11px;border-collapse:collapse"><thead><tr>\${['구분','기재내용','날짜','금액','기존 분류','확정 분류'].map(th).join('')}</tr></thead><tbody>\`
     + list.map(r => { const t = r.t, isIn = t.inc > 0 && t.out === 0;
-      return \`<tr style="border-bottom:1px solid #1e2135"><td style="padding:4px 6px;color:\${color[r.kind]};font-weight:700;white-space:nowrap">\${r.kind}</td><td style="padding:4px 6px;text-align:left">\${t.key || t.desc}</td><td style="padding:4px 6px;text-align:left;white-space:nowrap">\${t.month}월 \${t.day}일</td><td style="padding:4px 6px;text-align:right;color:\${isIn ? '#34d399' : '#f87171'}">\${isIn ? '+' : '-'}\${(t.inc || t.out).toLocaleString()}</td><td style="padding:4px 6px;text-align:left">\${r.prev}</td><td style="padding:4px 6px;text-align:left">\${lab(t.cat)}</td></tr>\`; }).join('')
+      return \`<tr style="border-bottom:1px solid #1e2135"><td style="padding:4px 6px;color:\${color[r.kind]};font-weight:700;white-space:nowrap">\${r.kind}</td><td style="padding:4px 6px;text-align:left">\${t.key || t.desc}</td><td style="padding:4px 6px;text-align:left;white-space:nowrap">\${t.month}월 \${t.day}일</td><td style="padding:4px 6px;text-align:right;color:\${isIn ? '#34d399' : '#f87171'}">\${isIn ? '+' : '-'}\${(t.inc || t.out).toLocaleString()}</td><td style="padding:4px 6px;text-align:left">\${r.prev}</td><td style="padding:4px 6px;text-align:left">\${t.ask ? '<span style="color:#fb923c">의견: ' + lab(t.sug) + ' (확인 필요)</span>' : lab(t.cat)}</td></tr>\`; }).join('')
     + \`</tbody></table></div>\` : '<div style="color:#64748b;font-size:11px">내역이 없습니다.</div>');
 }
 
