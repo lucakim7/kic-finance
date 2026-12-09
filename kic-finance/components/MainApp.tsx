@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v30-expcats
+// build: 20261209-v31-single-source
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -654,26 +654,23 @@ const S = {
   prevGrad: 0,
 };
 
-const CATEGORIES = {
-  salary:   { label: '급여',     keywords: '급여,월급,인건비,salary,wages' },
-  tax:      { label: '세금 및 보험료',keywords: '세금,보험,사회보험,국민연금,건강보험,고용보험,산재' },
-  teacher:  { label: '한국어 강사료',   keywords: '강사,강의,lecture,tutor' },
-  office:   { label: '사무실 임대료',   keywords: '임대,월세,rent,사무실' },
-  dorm:     { label: '외부기숙사 임대료', keywords: '외부기숙사,기숙사 임대,기숙사임대' },
-  tuition:  { label: '학비(수업료,운영지원비)',keywords: '학교,학비,등록금,tuition,납부' },
-  dormfee:  { label: '기숙사비', keywords: '기숙사,dormitory,숙소' },
-  meals:    { label: '급식비',   keywords: '급식,식사,식비,meal,식당,구내' },
-  transport:{ label: '통학 버스비', keywords: '버스,교통,transport' },
-  card:     { label: '법인카드', keywords: '법인카드' },
-  car:      { label: '법인차량', keywords: '차량,주유,톨게이트,하이패스' },
-  promo:    { label: '홍보 및 행사비', keywords: '홍보,행사,출장,문화체험' },
-  advance:  { label: '가수금',   keywords: '' },
-  deposit:  { label: '학생 보증금 입금', keywords: '보증금' },
-  tuitionin:{ label: '학비 수입', keywords: '연간비,학부모,수납' },
-  income:   { label: '기타 수입', keywords: '입금,fee' },
-  refund:   { label: '학생 보증금 출금', keywords: '' },
-  misc:     { label: '기타 지출', keywords: '' },
-};
+// 업로드 분류 = 현금흐름표 항목(getIncRowDefs/getExpRowDefs)을 그대로 따름. 현금흐름 항목을 바꾸면 여기도 자동 반영.
+const CAT_ROW = { transport:'bus', tuitionin:'ann', deposit:'dep', income:'other', advance:'short' }; // 업로드 id → 현금흐름 행 id
+const CAT_KW = { salary:'급여,월급,인건비,salary,wages', tax:'세금,보험,사회보험,국민연금,건강보험,고용보험,산재', teacher:'강사,강의,lecture,tutor', office:'임대,월세,rent,사무실', dorm:'외부기숙사,기숙사 임대,기숙사임대', tuition:'학교,학비,등록금,tuition,납부', dormfee:'기숙사,dormitory,숙소', meals:'급식,식사,식비,meal,식당,구내', transport:'버스,교통,transport', card:'법인카드', car:'차량,주유,톨게이트,하이패스', promo:'홍보,행사,출장,문화체험', deposit:'보증금', tuitionin:'연간비,학부모,수납', income:'입금,fee' };
+const CAT_PRIORITY = ['deposit','refund','dorm','dormfee','car','card','promo'];
+const CATEGORIES = {};
+function syncCategories() {
+  const toCat = {}; Object.keys(CAT_ROW).forEach(k => toCat[CAT_ROW[k]] = k);
+  const old = Object.assign({}, CATEGORIES), next = {};
+  const add = (d, dir) => { const id = toCat[d.id] || d.id; next[id] = { label: id === 'advance' ? d.label.replace(/\\s*입금$/, '') : d.label, dir: id === 'advance' ? 'both' : dir, keywords: old[id] && old[id].keywords !== undefined ? old[id].keywords : (CAT_KW[id] || '') }; };
+  getIncRowDefs().forEach(d => add(d, 'in'));
+  getExpRowDefs().forEach(d => add(d, 'out'));
+  Object.keys(CATEGORIES).forEach(k => delete CATEGORIES[k]);
+  Object.assign(CATEGORIES, next);
+}
+syncCategories();
+function catRule(k) { const v = CATEGORIES[k]; if (!v) return ''; return k === 'advance' ? '출금액 → 가수금 지출, 입금액 → 가수금 입금 (대표자: 25일 급여 금액 비교)' : (v.dir === 'in' ? '입금액 → ' : '출금액 → ') + v.label; }
+const isInCat = k => !!(CATEGORIES[k] && CATEGORIES[k].dir === 'in');
 
 function initEventYearSelect() {}
 
@@ -818,7 +815,7 @@ function calc() {
 
     const monthEvents = S.events.filter(ev => ev.year === S.viewYear && ev.month === m && !isSettledYM(ev.year, m));
 
-    rows.push({ m, isActual:!!ad, isSettled, bal, net:rowNet,
+    const rowObj = ({ m, isActual:!!ad, isSettled, bal, net:rowNet,
       dep:rowDep, ann:rowAnn, short:rowShort, other:rowOther, totalInc:rowInc,
       salary:rowSalary, dorm:rowDorm,
       promo: ad?(ad.promo||0)+(ad.event||0):0, dormfee: ad?ad.dormfee||0:0,
@@ -831,6 +828,8 @@ function calc() {
       alerts, monthEvents, eventInc:rowEventInc, eventExp:rowEventExp,
       extraInc: rowExtraInc, extraExp: rowExtraExp, extraEntInc, extraEntExp
     });
+    getExpRowDefs().concat(getIncRowDefs()).forEach(d => { if (rowObj[d.id] === undefined) rowObj[d.id] = ad ? (ad[d.id] || 0) : 0; });
+    rows.push(rowObj);
     Object.entries(rowExtraItems).forEach(([k, v]) => { rows[rows.length-1][k] = (rows[rows.length-1][k] || 0) + v; });
   }
   return { rows, totalInc, totalExp, annualNet:totalInc-totalExp, finalBal:rows[11].bal };
@@ -1393,7 +1392,8 @@ function categorize(desc, extra, noLearn) {
   if (!noLearn && S.customCategoryMap[d0]) return S.customCategoryMap[d0];
   if (!noLearn && d !== d0 && S.customCategoryMap[d]) return S.customCategoryMap[d];
   const text = (d + ' ' + String(extra || '').toLowerCase());
-  for (const [cat] of Object.entries(CATEGORIES)) {
+  const order = CAT_PRIORITY.filter(k => CATEGORIES[k]).concat(Object.keys(CATEGORIES).filter(k => CAT_PRIORITY.indexOf(k) < 0));
+  for (const cat of order) {
     if (cat === 'misc') continue;
     const kws = getKeywords(cat);
     if (kws.some(k => k && text.includes(k))) return cat;
@@ -1416,10 +1416,12 @@ function rebuildActualData() {
     const mTx = txList.filter(x => x.month === m);
     if (!mTx.length) continue;
     const shortIn = mTx.reduce((s,x) => s+(x.cat==='advance'?x.inc:0), 0);
+    const KNOWN=['salary','tax','teacher','office','dorm','tuition','dormfee','meals','bus','card','car','promo','misc','refund','ann','dep','short','other'], cust={}; let custExp=0, custInc=0;
+    getExpRowDefs().concat(getIncRowDefs()).forEach(function(d){ if(KNOWN.indexOf(d.id)>=0) return; const cid=Object.keys(CAT_ROW).find(k=>CAT_ROW[k]===d.id)||d.id; const isIn=isInCat(cid); const v=mTx.reduce((s,x)=>s+(x.cat===cid?(isIn?x.inc:x.out):0),0); cust[d.id]=v; if(isIn) custInc+=v; else custExp+=v; });
     const tuitIn = mTx.reduce((s,x) => s+(x.cat==='tuitionin'?x.inc:0), 0);
     const otherIn = mTx.reduce((s,x) => s+(x.cat==='income'?x.inc:0), 0);
     const depIn = mTx.reduce((s,x) => s+(x.cat==='deposit'?x.inc:0), 0);
-    const income = tuitIn + otherIn + depIn + shortIn;
+    const income = tuitIn + otherIn + depIn + shortIn + custInc;
     const sumCat = (c) => mTx.reduce((s,x) => s+(x.cat===c?x.out:0), 0);  
     const salary=sumCat('salary'), dorm=sumCat('dorm'), bus=sumCat('transport');
     const dormfee=sumCat('dormfee'), card=sumCat('card'), car=sumCat('car'), promo=sumCat('promo');
@@ -1430,9 +1432,9 @@ function rebuildActualData() {
     const ann=tuitIn, other=otherIn-depKw;
     const transport=bus;
     const misc_exp=misc;
-    const total_exp=salary+dorm+bus+tax+teacher+office+meals+tuition+misc+advance+refund+dormfee+card+car+promo;
+    const total_exp=salary+dorm+bus+tax+teacher+office+meals+tuition+misc+advance+refund+dormfee+card+car+promo+custExp;
     const bal=S.monthEndBalances[m]||undefined;
-    S.actualData[m]={income,dep,ann,short:shortIn,advance,other,refund,dormfee,card,car,promo,salary,dorm,transport,bus,tax,teacher,office,meals,tuition,misc,misc_exp,total_exp,net:income-total_exp,bal};
+    S.actualData[m]=Object.assign({},cust,{income,dep,ann,short:shortIn,advance,other,refund,dormfee,card,car,promo,salary,dorm,transport,bus,tax,teacher,office,meals,tuition,misc,misc_exp,total_exp,net:income-total_exp,bal});
   }
 }
 
@@ -1574,7 +1576,8 @@ function extractTx(rows) {
     if(colCat>=0){
       const rawCat=String(r[colCat]||'').trim();
       const byLabel=Object.entries(CATEGORIES).find(([,v])=>v.label===rawCat);
-      if(byLabel) cat=byLabel[0];
+      if(rawCat.replace(/\\s/g,'')==='학비') cat=(inc>0&&out===0)?'tuitionin':'tuition';
+      else if(byLabel) cat=byLabel[0];
       else if(!rawCat) cat='misc';
       else if(CATEGORIES[rawCat]) cat=rawCat;
       else if(/^(학생)?보증금$/.test(rawCat.replace(/\\s/g,''))) cat=(inc>0&&out===0)?'deposit':'refund';
@@ -1598,7 +1601,7 @@ function extractTx(rows) {
       if(sp){ if(out>0) cat=rule25?'salary':'advance'; else if(inc>0) cat='advance'; }
     }
         const origCat = cat;
-    const mism = (cat==='income'||cat==='tuitionin'||cat==='deposit') ? (out>0&&inc===0) : (cat==='advance' ? false : (inc>0&&out===0));
+    const mism = isInCat(cat) ? (out>0&&inc===0) : (cat==='advance' ? false : (inc>0&&out===0));
     if (mism) cat = (inc>0&&out===0) ? 'income' : 'misc';
     const note = amtDiff!==undefined ? ((pay25?'25일 급여':'학습 금액')+' 기준 '+amtDiff.toLocaleString()+'원과 차이') : (mism?'입출금 방향과 분류 불일치':'');
     txList.push({ month:dt.m, desc, detail, key, lk, emp, sp, rule25, amtDiff, note, mism, origCat, day:_day, out, inc, cat, rowIdx:i, extra: extraTxt });
@@ -1642,14 +1645,7 @@ function parseTransactions(rows) { applyParsed(extractTx(rows)); }
 function _fmtDate(ts){ const d=new Date(ts); return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0'); }
 
 // 분류별 반영 방식 (rebuildActualData 기준)
-const CAT_RULE = {
-  tuitionin:'입금액 → 학비 수입', deposit:'입금액 → 학생 보증금 입금', income:'입금액 → 기타 수입',
-  advance:'출금액 → 가수금 지출, 입금액 → 가수금 입금 (대표자: 25일 급여 금액 비교)',
-  refund:'출금액 → 학생 보증금 출금', salary:'출금액 → 급여', tax:'출금액 → 세금 및 보험료', teacher:'출금액 → 한국어 강사료',
-  office:'출금액 → 사무실 임대료', dorm:'출금액 → 외부기숙사 임대료', tuition:'출금액 → 학비(수업료,운영지원비)', dormfee:'출금액 → 기숙사비',
-  meals:'출금액 → 급식비', transport:'출금액 → 통학 버스비', card:'출금액 → 법인카드', car:'출금액 → 법인차량',
-  promo:'출금액 → 홍보 및 행사비', misc:'출금액 → 기타 지출'
-};
+
 
 // 처리 내용 요약 (월별 / 분류별 / 미반영)
 function summarizeTx(txList, balByMonth, balInfo) {
@@ -1657,7 +1653,7 @@ function summarizeTx(txList, balByMonth, balInfo) {
   txList.forEach(function(t){
     const mm=months[t.month]||(months[t.month]={inc:0,out:0}); mm.inc+=t.inc; mm.out+=t.out;
     const cc=cats[t.cat]||(cats[t.cat]={n:0,inc:0,out:0}); cc.n++; cc.inc+=t.inc; cc.out+=t.out;
-    if(t.cat==='income'||t.cat==='tuitionin'||t.cat==='deposit'){ if(t.out>0){ignoredOut+=t.out;nIgnored++;} } else if(t.inc>0 && t.cat!=='advance'){ ignoredIn+=t.inc;nIgnored++; }
+    if(isInCat(t.cat)){ if(t.out>0){ignoredOut+=t.out;nIgnored++;} } else if(t.inc>0 && t.cat!=='advance'){ ignoredIn+=t.inc;nIgnored++; }
   });
   return {months:months, cats:cats, ignoredIn:ignoredIn, ignoredOut:ignoredOut, nIgnored:nIgnored};
 }
@@ -1710,7 +1706,7 @@ function downloadClassified() {
   });
   const catRows=[['카테고리','건수','입금 합계','출금 합계','반영 방식']];
   Object.keys(sm.cats).forEach(function(k){
-    catRows.push([catLabel[k]||k, sm.cats[k].n, sm.cats[k].inc, sm.cats[k].out, CAT_RULE[k]||'']);
+    catRows.push([catLabel[k]||k, sm.cats[k].n, sm.cats[k].inc, sm.cats[k].out, catRule(k)]);
   });
   catRows.push(['(미반영)', sm.nIgnored, sm.ignoredIn, sm.ignoredOut, '수입 외 분류의 입금 / 수입 분류의 출금은 집계에 반영되지 않음']);
   const wb=XLSX.utils.book_new();
@@ -2154,6 +2150,7 @@ function loadData() {
       const hasNew = d.customIncRows.some(r => r.id === 'short' || r.id === 'other');
       if (hasNew) S.customIncRows = d.customIncRows;
     }
+    syncCategories();
     if (d.properties) S.properties = d.properties.map(p=>({
       type:'office', ...p,
       monthly_rent: mig(parseInt(p.monthly_rent)||0),
