@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v43-salaryday
+// build: 20261209-v44-teacher-name
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -1645,7 +1645,7 @@ function compareLearn(txList) {
     if (o.prev !== cat) rows.push({ kind: '변경', o, prev: lab(o.prev), now: lab(cat) });
   });
   txList.forEach(function(t){ if (t.sp && t.out > 0 && t.cat === 'salary' && !t.ask && !t.mism && t.person) S.customCategoryMap[t.person + '#급여일#d' + t.dayKey] = 'salary'; });
-  Object.keys(bases).forEach(function(bk){ const cs = Object.keys(bases[bk]); if (cs.length === 1) S.customCategoryMap[bk] = cs[0]; });
+  Object.keys(bases).forEach(function(bk){ const cs = Object.keys(bases[bk]); if (cs.length === 1) { S.customCategoryMap[bk] = cs[0]; if (cs[0] === 'teacher') Object.keys(S.customCategoryMap).forEach(function(k){ if (k.indexOf(bk + '#d') === 0) delete S.customCategoryMap[k]; }); } }); // 강사료는 날짜와 무관하게 이름만으로 적용
   const ord = { '확인필요': 0, '충돌': 1, '변경': 2, '신규': 3 };
   rows.sort((a, b) => ord[a.kind] - ord[b.kind] || (b.o.inc + b.o.out) - (a.o.inc + a.o.out));
   return { rows, info, total: Object.keys(g).length };
