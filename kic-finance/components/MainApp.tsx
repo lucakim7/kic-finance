@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v7-dashboard-plan
+// build: 20261209-v8-sidebar-save
 import { useEffect, useRef, useState } from 'react'
 import { Profile } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -35,7 +35,7 @@ body { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; backgrou
 .panel { display: none; }
 .panel.active { display: block; }
 
-.main-layout { display: grid; grid-template-columns: 370px 1fr; height: calc(100vh - 50px); overflow: hidden; }
+.main-layout { display: grid; grid-template-columns: 1fr; height: calc(100vh - 50px); overflow: hidden; }
 .left-panel { background: #13162a; border-right: 1px solid #2d3148; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .right-panel { overflow-y: auto; padding: 14px; }
 
@@ -185,6 +185,13 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
 .plan-table th { background: #252840; color: #94a3b8; padding: 5px 7px; text-align: center; font-size: 10px; border-bottom: 1px solid #3d4166; white-space: nowrap; }
 .plan-table td { padding: 5px 7px; text-align: right; border-bottom: 1px solid #1e2135; white-space: nowrap; font-size: 11px; }
 .plan-table td:first-child { text-align: center; color: #94a3b8; }
+.plan-table th,.plan-table td{border-left:1px solid #2d3148}
+.plan-table th:first-child,.plan-table td:first-child{border-left:none}
+.plan-table th:nth-child(2),.plan-table td:nth-child(2),.plan-table th:nth-child(4),.plan-table td:nth-child(4),.plan-table th:nth-child(6),.plan-table td:nth-child(6){border-left:2px solid #475569}
+.dash-split{display:grid;grid-template-columns:max-content minmax(280px,340px);gap:14px;align-items:start;justify-content:start}
+.side-col{display:flex;flex-direction:column;gap:14px}
+.plan-addbox{width:0;min-width:100%;box-sizing:border-box}
+@media (max-width:1100px){.dash-split{grid-template-columns:1fr}.plan-addbox{width:auto}}
 .plan-table tr:hover { background: rgba(255,255,255,.025); }
 .plan-table tr.plan-sum td { background: #252840; font-weight: 700; border-top: 2px solid #3d4166; }
 
@@ -197,7 +204,6 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
 .btn-add-row:hover { background: rgba(96,165,250,.08); }
 
 .cat-uncat { background: rgba(251,191,36,.15); color: #fbbf24; }
-@media (max-width: 1050px) { .main-layout { grid-template-columns: 300px 1fr; } }
 @media (max-width: 750px) { .main-layout { grid-template-columns: 1fr; height: auto; } .grid-4 { grid-template-columns: repeat(2,1fr); } .cost-grid, .grid-2 { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -221,9 +227,10 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
 <div id="tab-dashboard" class="panel active">
   <div class="db-layout">
     <div class="grid-4" id="db-cards"></div>
+    <div class="dash-split">
     <div class="card">
       <div class="card-title">📅 연간 계획</div>
-      <div style="margin-bottom:12px;padding:10px 12px;background:#1a1d2e;border-radius:6px;border:1px solid #2d3148">
+      <div class="plan-addbox" style="margin-bottom:12px;padding:10px 12px;background:#1a1d2e;border-radius:6px;border:1px solid #2d3148">
         <div style="font-size:11px;color:#94a3b8;font-weight:600;margin-bottom:8px">➕ 추가 입력 (월별 수입/지출)</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
           <select id="ex-month" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:6px 8px;font-size:12px">
@@ -246,7 +253,15 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
       </div>
       <div id="db-bep" style="overflow-x:auto"></div>
     </div>
-    <div class="grid-2" style="align-items:start">
+    <div class="side-col">
+    <div class="card">
+      <div style="display:flex;gap:8px;margin-top:4px">
+        <button class="btn-promote" style="background:linear-gradient(135deg,#374151,#4b5563)" onclick="changeYear(-1)">◀ 작년</button>
+        <div id="year-display" style="display:flex;align-items:center;justify-content:center;min-width:60px;font-size:14px;font-weight:700;color:#e2e8f0"></div>
+        <button class="btn-promote" style="background:linear-gradient(135deg,#3b82f6,#6366f1)" onclick="changeYear(1)">내년 ▶</button>
+      </div>
+      <button onclick="goThisYear()" id="btn-this-year" style="display:none;margin-top:6px;width:100%;padding:5px;border:1px solid #334155;border-radius:5px;background:transparent;color:#fbbf24;cursor:pointer;font-size:11px">🏠 올해로</button>
+    </div>
       <div class="card">
       <div>
         <div style="font-size:12px;font-weight:700;color:#e2e8f0;margin-bottom:8px">👥 학년별 인원 설정 <span id="year-badge" style="display:none;font-size:10px;color:#fbbf24;background:#451a03;border-radius:4px;padding:2px 6px;margin-left:4px"></span></div>
@@ -267,6 +282,17 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
             </tr>
           </tbody>
         </table>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:8px"><button onclick="saveGrades()" style="background:#10b981;color:white;border:none;border-radius:5px;padding:6px 18px;font-size:12px;cursor:pointer;font-weight:700">💾 저장</button><span id="grade-save-status" style="font-size:10px;color:#94a3b8"></span></div>
+      </div>
+      </div>
+      <div class="card">
+      <div class="stat-row">
+        <div class="stat-card"><div class="label">총 재학생</div><div class="value blue" id="stat-total">-</div></div>
+        <div class="stat-card"><div class="label">손익분기</div><div class="value yellow" id="stat-bep">-</div></div>
+      </div>
+      <div class="stat-row">
+        <div class="stat-card"><div class="label">연간 순현금(예측)</div><div class="value" id="stat-net">-</div></div>
+        <div class="stat-card"><div class="label">실적 반영 월</div><div class="value" id="stat-actual-months">-</div></div>
       </div>
       </div>
       <div class="card">
@@ -312,6 +338,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
       </div>
       </div>
     </div>
+    </div>
     <div class="grid-2">
       <div class="card"><div class="card-title">⚠️ 특이사항</div><div id="db-alerts"></div></div>
       <div class="card"><div class="card-title">💰 보증금 현황</div><div id="db-chart" style="overflow-x:auto"></div></div>
@@ -322,35 +349,6 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
 <!-- 메인 -->
 <div id="tab-main" class="panel">
   <div class="main-layout">
-    <div class="left-panel">
-
-      <div style="display:flex;gap:8px;margin-top:4px">
-        <button class="btn-promote" style="background:linear-gradient(135deg,#374151,#4b5563)" onclick="changeYear(-1)">◀ 작년</button>
-        <div id="year-display" style="display:flex;align-items:center;justify-content:center;min-width:60px;font-size:14px;font-weight:700;color:#e2e8f0"></div>
-        <button class="btn-promote" style="background:linear-gradient(135deg,#3b82f6,#6366f1)" onclick="changeYear(1)">내년 ▶</button>
-      </div>
-      <button onclick="goThisYear()" id="btn-this-year" style="display:none;margin-top:6px;width:100%;padding:5px;border:1px solid #334155;border-radius:5px;background:transparent;color:#fbbf24;cursor:pointer;font-size:11px">🏠 올해로</button>
-      <div class="stat-row">
-        <div class="stat-card"><div class="label">총 재학생</div><div class="value blue" id="stat-total">-</div></div>
-        <div class="stat-card"><div class="label">손익분기</div><div class="value yellow" id="stat-bep">-</div></div>
-      </div>
-      <div class="stat-row">
-        <div class="stat-card"><div class="label">연간 순현금(예측)</div><div class="value" id="stat-net">-</div></div>
-        <div class="stat-card"><div class="label">실적 반영 월</div><div class="value" id="stat-actual-months">-</div></div>
-      </div>
-      <div class="bep-wrap">
-        <div style="display:flex;justify-content:space-between;font-size:11px;color:#94a3b8"><span>손익분기 달성률</span><span id="bep-pct">-</span></div>
-        <div class="bep-bar-bg"><div class="bep-bar-fill" id="bep-bar" style="width:0%"></div></div>
-        <div id="bep-msg" style="font-size:11px;margin-top:3px"></div>
-      </div>
-      <div id="actual-summary" style="display:none;background:#1a1d2e;border:1px solid #2d3148;border-radius:7px;padding:10px">
-        <div style="font-size:11px;font-weight:700;color:#34d399;margin-bottom:6px">✅ 실적 데이터 로드됨</div>
-        <div id="actual-summary-text" style="font-size:11px;color:#94a3b8;line-height:1.8"></div>
-      </div>
-
-
-    </div>
-
     <div class="right-panel">
       <div class="cf-title">
         <span id="cf-year-label">📅 월별 현금흐름</span>
@@ -970,25 +968,6 @@ function renderMain(r) {
   if(ne){ ne.textContent = fmtA(r.annualNet)+'원'; ne.className = 'value '+(r.annualNet>=0?'green':'red'); }
   const elAM = document.getElementById('stat-actual-months');
   if(elAM){ elAM.textContent = actualCount>0 ? actualCount+'개월 ✅' : '없음'; elAM.className = 'value '+(actualCount>0?'green':'gray'); }
-
-  const elBar = document.getElementById('bep-bar'); if(elBar) elBar.style.width = pct+'%';
-  const elPct = document.getElementById('bep-pct'); if(elPct) elPct.textContent = pct+'%';
-  const elMsg = document.getElementById('bep-msg'); if(elMsg) elMsg.innerHTML = cur>=bep
-    ? \`<span style="color:#34d399">✅ 달성 (+\${cur-bep}명)</span>\`
-    : \`<span style="color:#f87171">⚠️ \${bep-cur}명 부족</span>\`;
-
-  const elAS = document.getElementById('actual-summary');
-  if (actualCount > 0 && elAS) {
-    elAS.style.display = 'block';
-    const months = r.rows.filter(x=>x.isActual);
-    const totalActualInc = months.reduce((s,x)=>s+x.totalInc,0);
-    const totalActualExp = months.reduce((s,x)=>s+x.totalExp,0);
-    const elAST = document.getElementById('actual-summary-text');
-    if(elAST) elAST.innerHTML =
-      \`반영: \${MN[0]}~\${MN[actualCount-1]}<br>수입합계: \${fmtA(totalActualInc)}원<br>지출합계: \${fmtA(totalActualExp)}원<br>순현금: \${fmtS(totalActualInc-totalActualExp)}\`;
-  } else if(elAS) {
-    elAS.style.display = 'none';
-  }
 
   const warn = document.getElementById('cf-warning');
   if (warn) {
@@ -1901,6 +1880,42 @@ function updateYearUI() {
   updateGradDisplay();
 }
 
+const GRADE_KEY = 'luca_saved_grades_v1';
+function gradeSnap() {
+  saveYearSnapshot(S.viewYear);
+  const o = {};
+  Object.keys(S.yearData).forEach(y => { const d = S.yearData[y]; if (d && d.students) o[y] = { students: d.students, prevGrad: d.prevGrad || 0 }; });
+  return o;
+}
+function saveGrades() {
+  try { localStorage.setItem(GRADE_KEY, JSON.stringify({ at: Date.now(), data: gradeSnap() })); } catch(e) {}
+  updateSaveStatus(true);
+}
+function applySavedGrades() {
+  try {
+    const raw = localStorage.getItem(GRADE_KEY);
+    if (raw) {
+      const sv = JSON.parse(raw).data || {};
+      Object.keys(sv).forEach(y => { S.yearData[y] = Object.assign({}, S.yearData[y], sv[y]); });
+    }
+    S.viewYear = THIS_YEAR;
+    if (S.yearData[THIS_YEAR]) loadYearSnapshot(THIS_YEAR);
+    if (!raw) localStorage.setItem(GRADE_KEY, JSON.stringify({ at: Date.now(), data: gradeSnap() }));
+  } catch(e) {}
+}
+function updateSaveStatus(justSaved) {
+  const el = document.getElementById('grade-save-status'); if (!el) return;
+  let dirty = true;
+  try {
+    const sv = JSON.parse(localStorage.getItem(GRADE_KEY) || '{}').data || {};
+    const cur = S.yearData[S.viewYear];
+    dirty = !(sv[S.viewYear] && cur && JSON.stringify(sv[S.viewYear].students) === JSON.stringify(cur.students) && (sv[S.viewYear].prevGrad||0) === (cur.prevGrad||0));
+  } catch(e) {}
+  el.innerHTML = dirty ? '<span style="color:#fbbf24">⚠ 저장 안 됨 (새로 열면 이전 저장값으로 돌아갑니다)</span>' : (justSaved ? '<span style="color:#34d399">✅ 저장되었습니다</span>' : '<span style="color:#34d399">저장됨</span>');
+}
+const _origRender6 = render;
+render = function() { _origRender6(); updateSaveStatus(); };
+
 function updateGradDisplay() {
   const inp = document.getElementById('inp-prev-grad');
   if (inp) inp.value = S.prevGrad || 0;
@@ -2147,6 +2162,7 @@ const _origRenderRealestate = renderRealestate;
 renderRealestate = function() { _origRenderRealestate(); saveData(); };
 
 loadData();
+applySavedGrades();
 initEventYearSelect();
 renderFixedCost();
 renderKeywordMapping();
