@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v9-settle-year
+// build: 20261209-v10-extras-upload
 import { useEffect, useRef, useState } from 'react'
 import { Profile } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -188,10 +188,12 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
 .plan-table th,.plan-table td{border-left:1px solid #2d3148}
 .plan-table th:first-child,.plan-table td:first-child{border-left:none}
 .plan-table th:nth-child(2),.plan-table td:nth-child(2),.plan-table th:nth-child(4),.plan-table td:nth-child(4),.plan-table th:nth-child(6),.plan-table td:nth-child(6){border-left:2px solid #475569}
-.dash-split{display:grid;grid-template-columns:max-content minmax(280px,340px);gap:14px;align-items:start;justify-content:start}
-.side-col{display:flex;flex-direction:column;gap:14px}
+.dash-split{display:grid;grid-template-columns:max-content minmax(640px,720px);gap:14px;align-items:start;justify-content:start}
+.side-col{display:grid;grid-template-columns:repeat(2,minmax(300px,1fr));gap:14px;align-items:start}
+.side-col>.span2{grid-column:1/-1}
+@media (max-width:1450px){.dash-split{grid-template-columns:max-content minmax(300px,340px)}.side-col{grid-template-columns:1fr}.side-col>.span2{grid-column:auto}}
 .plan-addbox{width:0;min-width:100%;box-sizing:border-box}
-@media (max-width:1100px){.dash-split{grid-template-columns:1fr}.plan-addbox{width:auto}}
+@media (max-width:1100px){.dash-split{grid-template-columns:1fr}}
 .plan-table tr:hover { background: rgba(255,255,255,.025); }
 .plan-table tr.plan-sum td { background: #252840; font-weight: 700; border-top: 2px solid #3d4166; }
 
@@ -230,31 +232,10 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
     <div class="dash-split">
     <div class="card">
       <div class="card-title">📅 연간 계획</div>
-      <div class="plan-addbox" style="margin-bottom:12px;padding:10px 12px;background:#1a1d2e;border-radius:6px;border:1px solid #2d3148">
-        <div style="font-size:11px;color:#94a3b8;font-weight:600;margin-bottom:8px">➕ 추가 입력 (월별 수입/지출)</div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-          <select id="ex-month" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:6px 8px;font-size:12px">
-            <option value="1">1월</option><option value="2">2월</option><option value="3">3월</option>
-            <option value="4">4월</option><option value="5">5월</option><option value="6">6월</option>
-            <option value="7">7월</option><option value="8">8월</option><option value="9">9월</option>
-            <option value="10">10월</option><option value="11">11월</option><option value="12">12월</option>
-          </select>
-          <select id="ex-type" onchange="updateExCategory()" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:6px 8px;font-size:12px">
-            <option value="income">수입</option>
-            <option value="expense">지출</option>
-          </select>
-          <select id="ex-category" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:6px 8px;font-size:12px"></select>
-          <input id="ex-amount" type="text" inputmode="numeric" placeholder="금액(원)" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:6px 8px;font-size:12px;width:140px;text-align:right"
-            oninput="this.value=this.value.replace(/[^0-9]/g,'').replace(/\\B(?=(\\d{3})+(?!\\d))/g,',')">
-          <input id="ex-label" placeholder="메모(선택)" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:6px 8px;font-size:12px;flex:1;min-width:140px">
-          <button onclick="addExtra()" style="background:#3b82f6;color:white;border:none;border-radius:5px;padding:7px 16px;font-size:12px;cursor:pointer;font-weight:600">+ 추가</button>
-        </div>
-        <div id="extra-list" style="margin-top:8px"></div>
-      </div>
       <div id="db-bep" style="overflow-x:auto"></div>
     </div>
     <div class="side-col">
-    <div class="card">
+    <div class="card span2">
       <div style="display:flex;gap:8px;margin-top:4px">
         <button class="btn-promote" style="background:linear-gradient(135deg,#374151,#4b5563)" onclick="changeYear(-1)">◀ 작년</button>
         <div id="year-display" style="display:flex;align-items:center;justify-content:center;min-width:60px;font-size:14px;font-weight:700;color:#e2e8f0"></div>
@@ -284,6 +265,20 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
         </table>
         <div style="display:flex;align-items:center;gap:8px;margin-top:8px"><button onclick="saveGrades()" style="background:#10b981;color:white;border:none;border-radius:5px;padding:6px 18px;font-size:12px;cursor:pointer;font-weight:700;white-space:nowrap;flex:none">💾 저장</button><span id="grade-save-status" style="font-size:10px;color:#94a3b8"></span></div>
       </div>
+      </div>
+      <div class="card">
+        <div style="font-size:12px;font-weight:700;color:#e2e8f0;margin-bottom:8px">➕ 추가 입력 (수입/지출)</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
+          <select id="ex-month" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px"><option value="1">1월</option><option value="2">2월</option><option value="3">3월</option><option value="4">4월</option><option value="5">5월</option><option value="6">6월</option><option value="7">7월</option><option value="8">8월</option><option value="9">9월</option><option value="10">10월</option><option value="11">11월</option><option value="12">12월</option></select>
+          <select id="ex-type" onchange="updateExCategory()" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px"><option value="income">수입</option><option value="expense">지출</option></select>
+          <select id="ex-category" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px;grid-column:1/-1"></select>
+          <select id="ex-repeat" onchange="toggleExRepeat()" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px"><option value="once">적용기간: 1회성</option><option value="monthly">적용기간: 연말까지 계속</option><option value="range">적용기간: 기간 지정</option></select>
+          <select id="ex-end" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px;display:none"><option value="1">1월</option><option value="2">2월</option><option value="3">3월</option><option value="4">4월</option><option value="5">5월</option><option value="6">6월</option><option value="7">7월</option><option value="8">8월</option><option value="9">9월</option><option value="10">10월</option><option value="11">11월</option><option value="12">12월</option></select>
+          <input id="ex-amount" type="text" inputmode="numeric" placeholder="금액(원)" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px;text-align:right;grid-column:1/-1" oninput="this.value=this.value.replace(/[^0-9]/g,'').replace(/\\B(?=(\\d{3})+(?!\\d))/g,',')">
+          <input id="ex-label" placeholder="메모(선택)" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px;grid-column:1/-1">
+        </div>
+        <button onclick="addExtra()" style="margin-top:6px;width:100%;background:#3b82f6;color:white;border:none;border-radius:5px;padding:7px;font-size:12px;cursor:pointer;font-weight:600">+ 추가</button>
+        <div id="extra-list" style="margin-top:8px"></div>
       </div>
       <div class="card">
       <div class="stat-row">
@@ -397,15 +392,12 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
     <div style="display:none"><input type="file" id="file-input" accept=".xlsx,.xls,.csv" onchange="loadFile(this.files[0])"></div>
 
     <div class="card">
-      <div class="card-title">📊 월별 실적 집계 (업로드 기준) <span style="font-size:11px;color:#64748b">— 법인계좌 잔고 입력 후 완료 처리</span></div>
+      <div class="card-title">📊 월별 실적 집계 (업로드 기준) <span style="font-size:11px;color:#64748b">— 완료를 풀고 다시 업로드한 뒤 확정하면 그 값으로 수정됩니다</span></div>
       <div class="table-wrap">
         <table id="monthly-actual-tbl">
           <thead>
             <tr>
-              <th>월</th><th>수입(입금)</th><th>급여</th><th>기숙사비</th><th>교통비</th>
-              <th>세금</th><th>강사료</th><th>임대료</th><th>급식·기타</th><th>학비(학교)</th>
-              <th>기타지출</th><th>지출합계</th><th>순현금</th>
-              <th>법인계좌잔고</th><th>잔고차이</th><th>완료</th>
+              <th>월</th><th>수입합계</th><th>지출합계</th><th>잔고</th><th>완료</th>
             </tr>
           </thead>
           <tbody id="monthly-actual-body"></tbody>
@@ -827,7 +819,7 @@ function calc() {
   }
 
   const detectedMonths = Object.keys(S.monthEndBalances||{}).map(Number).filter(m=>m>0);
-  const settledMonths2 = Object.keys(S.settledMonths||{}).map(Number).filter(m=>m>0);
+  const settledMonths2 = Object.keys(S.settledMonths||{}).filter(k=>S.settledMonths[k]).map(Number).filter(m=>m>0);
   const actualMonth = settledMonths2.length>0 ? Math.max(...settledMonths2) : (detectedMonths.length>0 ? Math.max(...detectedMonths) : 0);
   const dataSource = S.viewYear === 2026 ? S.actualData : ((S.yearData && S.yearData[S.viewYear]) || {});
   const rows=[];
@@ -848,6 +840,7 @@ function calc() {
 
     let rowInc, rowDep, rowAnn, rowSalary, rowDorm, rowTransport, rowTax, rowTeacher, rowOffice, rowMeals, rowTuition, rowRefund, rowTotalExp;
     let rowShort=0, rowOther=0, rowEventInc=0, rowEventExp=0;
+    const rowExtraItems = {}; let extraEntInc = 0, extraEntExp = 0;
 
     if (ad) {
       rowInc=ad.income; rowDep=ad.dep||0; rowAnn=ad.ann||0;
@@ -876,10 +869,11 @@ function calc() {
     const rowExtraInc = !ad ? ensureEIA(m).reduce((s,x)=>s+(x.amount||0),0) : 0;
     const rowExtraExp = (!ad && S.extraExpense[m]) ? (S.extraExpense[m].amount || 0) : 0;
     if (!ad) {
-      const extraEntryInc = S.extraEntries.filter(e => e.year===S.viewYear && e.month===m && e.type==='income').reduce((s,e)=>s+(e.amount||0),0);
-      const extraEntryExp = S.extraEntries.filter(e => e.year===S.viewYear && e.month===m && e.type==='expense').reduce((s,e)=>s+(e.amount||0),0);
-      rowInc += extraEntryInc;
-      rowTotalExp += extraEntryExp;
+      S.extraEntries.filter(e => exApplies(e, S.viewYear, m)).forEach(e => {
+        const id = exCatId(e), a = e.amount || 0;
+        rowExtraItems[id] = (rowExtraItems[id] || 0) + a;
+        if (e.type === 'income') { rowInc += a; extraEntInc += a; } else { rowTotalExp += a; extraEntExp += a; }
+      });
     }
     const rowNet=rowInc-rowTotalExp;
     if (ad && ad.bal !== undefined) {
@@ -911,8 +905,9 @@ function calc() {
       tax:rowTax, teacher:rowTeacher, office:rowOffice, meals:rowMeals,
       tuition:rowTuition, refund:rowRefund, totalExp:rowTotalExp,
       alerts, monthEvents, eventInc:rowEventInc, eventExp:rowEventExp,
-      extraInc: rowExtraInc, extraExp: rowExtraExp
+      extraInc: rowExtraInc, extraExp: rowExtraExp, extraEntInc, extraEntExp
     });
+    Object.entries(rowExtraItems).forEach(([k, v]) => { rows[rows.length-1][k] = (rows[rows.length-1][k] || 0) + v; });
   }
   return { rows, totalInc, totalExp, annualNet:totalInc-totalExp, finalBal:rows[11].bal };
 }
@@ -1125,11 +1120,14 @@ function renderDashboard(r) {
     }
     const sumV = a => a.reduce((s,x) => s + x[1], 0);
     const vLine = (color, x) => \`<span style="color:\${color}">\${x[0]}</span> \${x[1]<0?'-':'+'}\${Math.abs(x[1]).toLocaleString()}\`;
-    const baseInc = row.totalInc - sumV(vi), baseExp = row.totalExp - sumV(ve);
+    const xi = row.extraEntInc || 0, xe = row.extraEntExp || 0;
+    const baseInc = row.totalInc - sumV(vi) - xi, baseExp = row.totalExp - sumV(ve) - xe;
     const incLines = [], expLines = [];
     if (baseInc !== 0) incLines.push(\`<span style="color:#34d399">예상 수입</span> \${baseInc.toLocaleString()}\`);
+    if (xi) incLines.push(\`<span style="color:#38bdf8">기타 수입</span> \${xi.toLocaleString()}\`);
     vi.forEach(x => incLines.push(vLine('#a78bfa', x)));
     if (baseExp !== 0) expLines.push(\`<span style="color:#f87171">예상 지출</span> \${baseExp.toLocaleString()}\`);
+    if (xe) expLines.push(\`<span style="color:#38bdf8">기타 지출</span> \${xe.toLocaleString()}\`);
     ve.forEach(x => expLines.push(vLine('#fb923c', x)));
     ci.forEach(t => incLines.push(t)); ce.forEach(t => expLines.push(t));
     const incText = incLines.join('<br>') || '-';
@@ -1217,70 +1215,34 @@ function renderAnalysis(r) {
 function renderMonthlyActual() {
   const tbody = document.getElementById('monthly-actual-body');
   if (!tbody) return;
-  const r = calc();
   let rows = '';
   for (let m = 1; m <= 12; m++) {
     const ad = S.actualData[m];
     const settled = S.settledMonths[m];
-    const calcRow = r.rows[m - 1];
-
     if (!ad) {
-      rows += \`<tr><td style="text-align:center;color:#64748b">\${MN[m-1]}</td><td colspan="15" style="text-align:center;color:#3d4166">-</td></tr>\`;
+      rows += \`<tr><td style="text-align:center;color:#64748b">\${MN[m-1]}</td><td colspan="4" style="text-align:center;color:#3d4166">-</td></tr>\`;
+      continue;
+    }
+    const tdInc = \`<td class="cell-income">\${fmt(ad.income)}</td><td class="cell-expense">\${fmt(ad.total_exp)}</td>\`;
+    if (settled) {
+      rows += \`<tr class="row-settled"><td style="text-align:center">\${MN[m-1]} 🔒</td>\${tdInc}
+        <td style="text-align:right;font-size:12px;color:#60a5fa;font-weight:600">\${((settled.bankBalance!=null?settled.bankBalance:ad.bal)||0).toLocaleString()}</td>
+        <td><button class="btn-settle btn-settle-done" onclick="unsettleMonth(\${m})">🔒 완료</button></td></tr>\`;
     } else {
-      const predictedCumBal = calcRow.bal;
-      let diffHtml = '-', btnHtml = '';
-
-      if (settled) {
-        const diff = settled.bankBalance - predictedCumBal;
-        const diffCls = diff === 0 ? 'green' : Math.abs(diff) < 50 ? 'yellow' : 'red';
-        diffHtml = \`<span class="\${diffCls}">\${diff >= 0 ? '+' : ''}\${diff.toLocaleString()}</span>\`;
-        btnHtml = \`<button class="btn-settle btn-settle-done" onclick="unsettleMonth(\${m})">🔒 완료</button>\`;
-        rows += \`<tr class="row-settled">
-          <td style="text-align:center">\${MN[m-1]} 🔒</td>
-          <td class="cell-income">\${fmt(ad.income)}</td>
-          <td>\${fmt(ad.salary)}</td><td>\${fmt(ad.dorm)}</td><td>\${fmt(ad.transport)}</td>
-          <td>\${fmt(ad.tax)}</td><td>\${fmt(ad.teacher)}</td><td>\${fmt(ad.office)}</td>
-          <td>\${fmt(ad.meals)}</td><td>\${fmt(ad.tuition)}</td><td>\${fmt(ad.misc_exp||0)}</td>
-          <td class="cell-expense">\${fmt(ad.total_exp)}</td>
-          <td class="\${(ad.income-ad.total_exp)>=0?'cell-pos':'cell-neg'}">\${fmtS(ad.income-ad.total_exp)}</td>
-          <td style="text-align:right;font-size:12px;color:#60a5fa;font-weight:600">\${(settled.bankBalance||0).toLocaleString()}</td>
-          <td>\${diffHtml}</td>
-          <td>\${btnHtml}</td>
-        </tr>\`;
-      } else {
-        const inputId = \`bank-inp-\${m}\`;
-        const isCurMonth = (S.viewYear===THIS_YEAR && m===new Date().getMonth()+1);
-        btnHtml = isCurMonth
-          ? \`<button class="btn-settle" style="background:#374151;color:#6b7280;cursor:not-allowed" disabled title="이번 달은 마감 전">확정불가</button>\`
-          : \`<button class="btn-settle btn-settle-active" onclick="trySettle(\${m})">확정</button>\`;
-        const detBal = S.monthEndBalances[m];
-        const curBank = (S._pendingBank && S._pendingBank[m] !== undefined) ? S._pendingBank[m]
-          : (detBal ? String(detBal) : '');
-        if (!S._pendingBank) S._pendingBank={};
-        if(detBal && S._pendingBank[m]===undefined) S._pendingBank[m]=String(detBal);
-        const dispBank = curBank !== '' ? parseInt(curBank).toLocaleString() : '';
-        if (curBank !== '') {
-          const bk = parseInt(curBank);
-          const diff = bk - predictedCumBal;
-          const diffCls = diff === 0 ? 'green' : Math.abs(diff) < 50 ? 'yellow' : 'red';
-          diffHtml = \`<span class="\${diffCls}">\${diff >= 0 ? '+' : ''}\${diff.toLocaleString()}</span>\`;
-        }
-        const detTag = detBal ? \`<span style="font-size:10px;color:#34d399;margin-left:4px">🔍감지</span>\` : '';
-        rows += \`<tr class="row-actual">
-          <td style="text-align:center">\${MN[m-1]} ✓</td>
-          <td class="cell-income">\${fmt(ad.income)}</td>
-          <td>\${fmt(ad.salary)}</td><td>\${fmt(ad.dorm||0)}</td><td>\${fmt(ad.transport)}</td>
-          <td>\${fmt(ad.tax)}</td><td>\${fmt(ad.teacher)}</td><td>\${fmt(ad.office)}</td>
-          <td>\${fmt(ad.meals)}</td><td>\${fmt(ad.tuition)}</td><td>\${fmt(ad.misc_exp||0)}</td>
-          <td class="cell-expense">\${fmt(ad.total_exp)}</td>
-          <td class="\${(ad.income-ad.total_exp)>=0?'cell-pos':'cell-neg'}">\${fmtS(ad.income-ad.total_exp)}</td>
-          <td><input id="\${inputId}" class="settle-input" type="text" inputmode="numeric" placeholder="잔고입력" value="\${dispBank}"
-            oninput="savePendingBank(\${m},this.value);updateSettleDiff(\${m})"
-            style="width:90px;background:#252840;border:1px solid #3d4166;border-radius:4px;color:#e2e8f0;padding:3px 6px;font-size:11px;text-align:right">\${detTag}</td>
-          <td id="diff-cell-\${m}">\${diffHtml}</td>
-          <td>\${btnHtml}</td>
-        </tr>\`;
-      }
+      const isCurMonth = (S.viewYear===THIS_YEAR && m===new Date().getMonth()+1);
+      const btnHtml = isCurMonth
+        ? \`<button class="btn-settle" style="background:#374151;color:#6b7280;cursor:not-allowed" disabled title="이번 달은 마감 전">확정불가</button>\`
+        : \`<button class="btn-settle btn-settle-active" onclick="trySettle(\${m})">확정</button>\`;
+      const detBal = S.monthEndBalances[m];
+      if (!S._pendingBank) S._pendingBank = {};
+      if (detBal && S._pendingBank[m] === undefined) S._pendingBank[m] = String(detBal);
+      const cur = S._pendingBank[m];
+      const dispBank = (cur !== undefined && cur !== '') ? parseInt(cur).toLocaleString() : '';
+      rows += \`<tr class="row-actual"><td style="text-align:center">\${MN[m-1]} ✓</td>\${tdInc}
+        <td><input id="bank-inp-\${m}" class="settle-input" type="text" inputmode="numeric" placeholder="잔고입력" value="\${dispBank}"
+          oninput="savePendingBank(\${m},this.value)"
+          style="width:110px;background:#252840;border:1px solid #3d4166;border-radius:4px;color:#e2e8f0;padding:3px 6px;font-size:11px;text-align:right">\${detBal?'<span style="font-size:10px;color:#34d399;margin-left:4px">🔍감지</span>':''}</td>
+        <td>\${btnHtml}</td></tr>\`;
     }
   }
   tbody.innerHTML = rows;
@@ -1292,19 +1254,6 @@ function savePendingBank(m, rawVal) {
   S._pendingBank[m] = cleaned ? parseInt(cleaned) : '';
 }
 
-function updateSettleDiff(m) {
-  const r = calc();
-  const predictedCumBal = r.rows[m - 1].bal;
-  const cell = document.getElementById(\`diff-cell-\${m}\`);
-  if (!cell) return;
-  const bkRaw = S._pendingBank && S._pendingBank[m] !== undefined ? S._pendingBank[m] : '';
-  if (bkRaw === '' || bkRaw === undefined) { cell.innerHTML = '-'; return; }
-  const bk = parseInt(bkRaw);
-  const diff = bk - predictedCumBal;
-  const diffCls = diff === 0 ? 'green' : Math.abs(diff) < 50 ? 'yellow' : 'red';
-  cell.innerHTML = \`<span class="\${diffCls}">\${diff >= 0 ? '+' : ''}\${diff.toLocaleString()}</span>\`;
-}
-
 function trySettle(m) {
   if (!S._pendingBank || S._pendingBank[m] === '' || S._pendingBank[m] === undefined) {
     alert('법인계좌 잔고를 먼저 입력해주세요.'); return;
@@ -1312,11 +1261,15 @@ function trySettle(m) {
   const bankBalance = parseInt(S._pendingBank[m]);
   const r = calc();
   const predictedCumBal = r.rows[m - 1].bal;
-  const diff = bankBalance - predictedCumBal;
   const confirmed = confirm(
-    \`\${MN[m-1]} 정산 완료 처리하시겠습니까?\\n\\n법인계좌 잔고: \${bankBalance.toLocaleString()}\\n표의 누적잔고: \${predictedCumBal.toLocaleString()}\\n차이: \${diff >= 0 ? '+' : ''}\${diff.toLocaleString()}\\n\\n완료 처리 시 \${MN[m-1]}까지의 이벤트가 삭제되고 데이터가 고정됩니다.\`
+    \`\${MN[m-1]} 정산 완료 처리하시겠습니까?
+
+수입합계: \${(S.actualData[m]||{}).income?.toLocaleString()||0}
+지출합계: \${(S.actualData[m]||{}).total_exp?.toLocaleString()||0}
+잔고: \${bankBalance.toLocaleString()}\`
   );
   if (!confirmed) return;
+  if (S.actualData[m]) S.actualData[m].bal = bankBalance;
   S.settledMonths[m] = { bankBalance, net: r.rows[m-1].net };
   S.events = S.events.filter(ev => !(ev.year === S.viewYear && ev.month === m));
   renderEventList(); render();
@@ -1324,29 +1277,49 @@ function trySettle(m) {
 
 function unsettleMonth(m) {
   if (!confirm(\`\${MN[m-1]} 정산 완료를 취소하시겠습니까?\`)) return;
-  delete S.settledMonths[m];
+  S.settledMonths[m] = false;
   render();
 }
 
 const INP_STYLE = 'width:110px;background:#252840;border:1px solid #3d4166;border-radius:6px;color:#e2e8f0;padding:5px 8px;text-align:right;font-size:13px';
-const EX_CATEGORIES = { income: ['학비','단기프로그램','기타 수입','가수금 입금'], expense: ['고정비','학비','기타','가수금 출금'] };
+const EX_LEGACY = { income:{'학비':'ann','단기프로그램':'short','기타 수입':'other','가수금 입금':'short'}, expense:{'고정비':'salary','학비':'tuition','기타':'misc','가수금 출금':'advance'} };
+function exEndMonth(e) { return e.repeat === 'monthly' ? 12 : e.repeat === 'range' ? (e.endMonth || e.month) : e.month; }
+function exApplies(e, y, m) { return e.year === y && m >= e.month && m <= exEndMonth(e); }
+function exCatId(e) { return e.catId || (EX_LEGACY[e.type] && EX_LEGACY[e.type][e.category]) || (e.type === 'income' ? 'other' : 'misc'); }
+function exCatLabel(e) {
+  const id = exCatId(e);
+  const d = (e.type === 'income' ? getIncRowDefs() : getExpRowDefs()).find(x => x.id === id);
+  return d ? d.label : (e.category || id);
+}
 function updateExCategory() {
   const t = document.getElementById('ex-type'); const s = document.getElementById('ex-category');
   if (!t || !s) return;
-  s.innerHTML = EX_CATEGORIES[t.value].map(c=>\`<option value="\${c}">\${c}</option>\`).join('');
+  const keep = s.value;
+  const defs = t.value === 'income' ? getIncRowDefs() : getExpRowDefs();
+  s.innerHTML = defs.map(d=>\`<option value="\${d.id}">\${d.label}</option>\`).join('');
+  if (defs.some(d => d.id === keep)) s.value = keep;
+}
+function toggleExRepeat() {
+  const r = document.getElementById('ex-repeat').value, en = document.getElementById('ex-end');
+  en.style.display = r === 'range' ? '' : 'none';
+  if (r === 'range') en.value = String(Math.max(parseInt(document.getElementById('ex-month').value), parseInt(en.value) || 1));
 }
 function addExtra() {
   const month = parseInt(document.getElementById('ex-month').value);
   const type = document.getElementById('ex-type').value;
-  const category = document.getElementById('ex-category').value;
+  const catId = document.getElementById('ex-category').value;
   const amount = parseComma(document.getElementById('ex-amount').value);
   const label = document.getElementById('ex-label').value.trim();
+  const repeat = document.getElementById('ex-repeat').value;
+  let endMonth = repeat === 'range' ? parseInt(document.getElementById('ex-end').value) : (repeat === 'monthly' ? 12 : month);
   if (S.viewYear === 2026 && S.settledMonths[month]) {
     alert(\`⚠️ \${S.viewYear}년 \${month}월은 정산 마감된 월입니다.\\n정산 완료된 월에는 추가 입력할 수 없습니다.\`);
     return;
   }
   if (!amount) { alert('금액을 입력해주세요.'); return; }
-  S.extraEntries.push({year: S.viewYear, month, type, category, amount, label});
+  if (endMonth < month) { alert('종료월은 시작월보다 빠를 수 없습니다.'); return; }
+  const def = (type === 'income' ? getIncRowDefs() : getExpRowDefs()).find(x => x.id === catId);
+  S.extraEntries.push({year: S.viewYear, month, type, catId, category: def ? def.label : catId, amount, label, repeat, endMonth});
   document.getElementById('ex-amount').value = '';
   document.getElementById('ex-label').value = '';
   saveData(); render();
@@ -1359,29 +1332,16 @@ function renderExtraList() {
   const list = document.getElementById('extra-list');
   if (!list) return;
   updateExCategory();
-  const indexed = S.extraEntries.map((e, i) => ({...e, _idx: i}));
-  const yearEntries = indexed.filter(e => e.year === S.viewYear).sort((a,b) => a.month - b.month);
-  if (yearEntries.length === 0) {
-    list.innerHTML = '<div style="color:#64748b;text-align:center;padding:16px;font-size:12px">추가 입력 없음</div>';
-    return;
-  }
-  list.innerHTML = '<table style="width:100%;font-size:12px;border-collapse:collapse"><thead><tr>'+
-    '<th style="text-align:center;padding:6px;color:#94a3b8;border-bottom:1px solid #3d4166;background:#252840">월</th>'+
-    '<th style="text-align:center;padding:6px;color:#94a3b8;border-bottom:1px solid #3d4166;background:#252840">구분</th>'+
-    '<th style="text-align:center;padding:6px;color:#94a3b8;border-bottom:1px solid #3d4166;background:#252840">내역</th>'+
-    '<th style="text-align:right;padding:6px;color:#94a3b8;border-bottom:1px solid #3d4166;background:#252840">금액</th>'+
-    '<th style="text-align:left;padding:6px;color:#94a3b8;border-bottom:1px solid #3d4166;background:#252840">메모</th>'+
-    '<th style="text-align:center;padding:6px;color:#94a3b8;border-bottom:1px solid #3d4166;background:#252840">삭제</th>'+
-    '</tr></thead><tbody>'+
-    yearEntries.map(e=>\`<tr style="border-bottom:1px solid #1e2135">\`+
-      \`<td style="text-align:center;padding:6px">\${e.month}월</td>\`+
-      \`<td style="text-align:center;padding:6px;color:\${e.type==='income'?'#34d399':'#f87171'};font-weight:600">\${e.type==='income'?'수입':'지출'}</td>\`+
-      \`<td style="text-align:center;padding:6px">\${e.category}</td>\`+
-      \`<td style="text-align:right;padding:6px;font-weight:600">\${fmt(e.amount)}</td>\`+
-      \`<td style="text-align:left;padding:6px;color:#94a3b8">\${e.label||''}</td>\`+
-      \`<td style="text-align:center;padding:6px"><button onclick="removeExtra(\${e._idx})" style="background:#7f1d1d;border:1px solid #991b1b;color:#fca5a5;border-radius:4px;padding:2px 10px;font-size:11px;cursor:pointer">삭제</button></td>\`+
-    \`</tr>\`).join('')+
-    '</tbody></table>';
+  const yearEntries = S.extraEntries.map((e, i) => ({...e, _idx: i})).filter(e => e.year === S.viewYear).sort((a,b) => a.month - b.month);
+  if (!yearEntries.length) { list.innerHTML = '<div style="color:#64748b;text-align:center;padding:10px;font-size:11px">추가 입력 없음</div>'; return; }
+  list.innerHTML = yearEntries.map(e => {
+    const inc = e.type === 'income', e2 = exEndMonth(e);
+    const per = e.repeat === 'monthly' ? \`\${e.month}월~12월 계속\` : e.repeat === 'range' ? \`\${e.month}월~\${e2}월\` : \`\${e.month}월 1회\`;
+    return \`<div style="display:flex;align-items:center;gap:6px;padding:6px 0;border-top:1px solid #1e2135;font-size:11px">
+      <div style="flex:1;min-width:0"><div><span style="color:\${inc?'#34d399':'#f87171'};font-weight:700">\${inc?'수입':'지출'}</span> \${exCatLabel(e)} <b style="color:#e2e8f0">\${e.amount.toLocaleString()}</b></div>
+      <div style="color:#94a3b8;font-size:10px">\${per}\${e.label?' · '+e.label:''}</div></div>
+      <button onclick="removeExtra(\${e._idx})" style="background:#7f1d1d;border:1px solid #991b1b;color:#fca5a5;border-radius:4px;padding:2px 8px;font-size:10px;cursor:pointer;flex:none">삭제</button></div>\`;
+  }).join('');
 }
 
 function renderFixedCost() {
@@ -1490,8 +1450,10 @@ function assignCategory(desc, cat) {
 
 function rebuildActualData() {
   const txList = S.transactions;
+  const prevActual = S.actualData;
   S.actualData = {};
   for (let m = 1; m <= 12; m++) {
+    if (S.settledMonths[m] && prevActual[m]) { S.actualData[m] = prevActual[m]; continue; }
     const mTx = txList.filter(x => x.month === m);
     if (!mTx.length) continue;
     const income = mTx.reduce((s,x) => s+(x.cat==='income'?x.inc:0), 0);
@@ -1618,6 +1580,8 @@ function extractTx(rows) {
     else { const amt=parseNum(r[colAmt>=0?colAmt:2]); if(amt>0)inc=amt; else out=-amt; }
     if(out===0&&inc===0)continue;
     // 카테고리 열이 있으면 그 값 우선 사용 (이름 또는 코드), 모르는 이름은 기타지출 + 경고
+    const _p=[]; r.forEach(function(v,idx){ if(idx===colDate||idx===colOut||idx===colIn||idx===colAmt||idx===colBal||idx===colCat) return; const t=String(v===null||v===undefined?'':v).trim(); if(t===''||/^[\\d,.\\-\\s]+$/.test(t)) return; _p.push(t); });
+    const extraTxt=_p.join(' ');
     let cat;
     if(colCat>=0){
       const rawCat=String(r[colCat]||'').trim();
@@ -1638,7 +1602,7 @@ function extractTx(rows) {
       // 키워드에 안 걸린 입금은 수입으로 (출금은 기타지출 유지)
       if(cat==='misc' && inc>0 && out===0) cat='income';
     }
-    txList.push({ month:dt.m, desc, detail, out, inc, cat, rowIdx:i });
+    txList.push({ month:dt.m, desc, detail, out, inc, cat, rowIdx:i, extra: extraTxt });
   }
 
   // 월말 결산 잔고 = 그 달 마지막 거래일의 마지막 거래 후 잔액
@@ -1767,7 +1731,9 @@ function loadStep2(file) {
       const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
       const res=extractTx(rows);
       if(!res.txList.length) throw new Error('읽을 수 있는 거래 행이 없습니다. 날짜·금액 열을 확인하세요.');
+      const cmp=compareLearn(res.txList);
       applyParsed(res);
+      renderCompare(cmp, st);
       const months=Object.keys(S.actualData).filter(m=>S.actualData[m]).length;
       const unk=Object.keys(res.unknown);
       st.style.color=unk.length?'#f59e0b':'#34d399';
@@ -1796,6 +1762,43 @@ function loadStep2(file) {
     } catch(err){ st.style.color='#f87171'; st.textContent='오류: '+err.message; }
   };
   reader.readAsArrayBuffer(file);
+}
+
+// 확인된 분류를 기본 데이터로 학습하고, 기존 분류와 다르거나 처음 보는 적요를 정리
+function compareLearn(txList) {
+  const g = {};
+  txList.forEach(function(t){
+    const key = (t.desc || '').toLowerCase();
+    if (!key.trim()) return;
+    const o = g[key] || (g[key] = { desc: t.desc, n: 0, inc: 0, out: 0, cats: {}, known: S.customCategoryMap[key] !== undefined, prev: null });
+    if (o.prev === null) { let p = categorize(t.desc, t.extra || t.detail); if (p === 'misc' && t.inc > 0 && t.out === 0) p = 'income'; o.prev = S.customCategoryMap[key] !== undefined ? S.customCategoryMap[key] : p; }
+    o.n++; o.inc += t.inc; o.out += t.out; o.cats[t.cat] = (o.cats[t.cat] || 0) + 1;
+  });
+  const lab = k => (CATEGORIES[k] && CATEGORIES[k].label) || k;
+  const rows = [];
+  Object.keys(g).forEach(function(key){
+    const o = g[key], cs = Object.keys(o.cats);
+    if (cs.length > 1) { rows.push({ kind: '충돌', o, prev: lab(o.prev), now: cs.map(c => lab(c) + ' ' + o.cats[c] + '건').join(' / ') }); return; }
+    const cat = cs[0];
+    S.customCategoryMap[key] = cat;
+    if (o.prev !== cat) rows.push({ kind: '변경', o, prev: lab(o.prev), now: lab(cat) });
+    else if (!o.known) rows.push({ kind: '신규', o, prev: lab(o.prev), now: lab(cat) });
+  });
+  const ord = { '충돌': 0, '변경': 1, '신규': 2 };
+  rows.sort((a, b) => ord[a.kind] - ord[b.kind] || (b.o.inc + b.o.out) - (a.o.inc + a.o.out));
+  return { rows, total: Object.keys(g).length };
+}
+function renderCompare(cmp, st) {
+  let box = document.getElementById('step2-compare');
+  if (!box) { box = document.createElement('div'); box.id = 'step2-compare'; st.parentNode.appendChild(box); }
+  const cnt = k => cmp.rows.filter(r => r.kind === k).length;
+  const color = { '충돌': '#f87171', '변경': '#fbbf24', '신규': '#38bdf8' };
+  const shown = cmp.rows.slice(0, 300);
+  box.innerHTML = \`<div style="margin-top:10px;font-size:12px;font-weight:700;color:#e2e8f0">🔎 분류 확인 (적요 \${cmp.total}종 중 변경 \${cnt('변경')} · 신규 \${cnt('신규')} · 충돌 \${cnt('충돌')})</div>
+    <div style="font-size:10px;color:#94a3b8;margin:3px 0 6px">이 파일의 분류는 기본 데이터로 저장되어 다음 업로드부터 자동 적용됩니다. 충돌(같은 적요가 다르게 분류됨)은 저장하지 않았습니다.</div>\`
+    + (shown.length ? \`<div style="max-height:320px;overflow:auto"><table style="width:100%;font-size:11px;border-collapse:collapse"><thead><tr>\${['구분','적요','건수','금액','기존 분류','확정 분류'].map(x=>\`<th style="padding:4px 6px;background:#252840;color:#94a3b8;text-align:left;position:sticky;top:0">\${x}</th>\`).join('')}</tr></thead><tbody>\`
+    + shown.map(r => \`<tr style="border-bottom:1px solid #1e2135"><td style="padding:4px 6px;color:\${color[r.kind]};font-weight:700">\${r.kind}</td><td style="padding:4px 6px">\${r.o.desc}</td><td style="padding:4px 6px;text-align:right">\${r.o.n}</td><td style="padding:4px 6px;text-align:right">\${(r.o.inc||r.o.out).toLocaleString()}</td><td style="padding:4px 6px">\${r.prev}</td><td style="padding:4px 6px">\${r.now}</td></tr>\`).join('')
+    + \`</tbody></table></div>\` + (cmp.rows.length > 300 ? \`<div style="font-size:10px;color:#64748b">상위 300종만 표시 (전체 \${cmp.rows.length}종)</div>\` : '') : '<div style="color:#34d399;font-size:11px">변경되거나 새로운 적요가 없습니다.</div>');
 }
 
 function parseNum(v){
@@ -2117,7 +2120,7 @@ function loadData() {
     if (d.actualData) {
       // 하드코딩된 1~7월 실적은 localStorage보다 우선 (항상 유지)
       const hardcoded = {1:true,2:true,3:true,4:true,5:true,6:true,7:true};
-      S.actualData = Object.assign({}, d.actualData, {
+      S.actualData = Object.assign({}, {
         1:{income:113215763,ann:84418550,dep:0,short:0,other:28797213,salary:22828642,tax:3897840,promo:0,teacher:0,office:13511025,dorm:14189500,tuition:12948500,dormfee:8880000,meals:0,event:0,bus:0,card:577700,car:2921200,misc:16273730,refund:0,advance:15622482,total_exp:111650619,bal:237088976},
         2:{income:91198740,ann:0,dep:0,short:18000000,other:73198740,salary:25246433,tax:4654560,promo:0,teacher:0,office:13748537,dorm:8100400,tuition:965880,dormfee:0,meals:0,event:0,bus:1760000,card:83330,car:2455320,misc:70261490,refund:0,advance:148758708,total_exp:276034658,bal:52253058},
         3:{income:158606766,ann:0,dep:0,short:147000000,other:11606766,salary:16510465,tax:3181750,promo:0,teacher:2739810,office:13036053,dorm:12681720,tuition:41170350,dormfee:8360000,meals:7848360,event:0,bus:1760000,card:386100,car:2458520,misc:3341600,refund:85248942,advance:0,total_exp:198723670,bal:12136154},
@@ -2130,7 +2133,7 @@ function loadData() {
         10:{income:0,ann:0,dep:0,short:0,other:0,salary:15000000,tax:4000000,promo:0,teacher:4608990,office:12928443,dorm:13938930,tuition:0,dormfee:0,meals:3900000,event:0,bus:1760000,card:0,car:3000000,misc:3500000,refund:0,advance:4000000,total_exp:66636363,bal:318860644},
         11:{income:0,ann:0,dep:0,short:0,other:0,salary:15000000,tax:4000000,promo:0,teacher:4608990,office:12928443,dorm:13938930,tuition:52000000,dormfee:8360000,meals:3900000,event:0,bus:1760000,card:0,car:3000000,misc:3500000,refund:0,advance:4000000,total_exp:126996363,bal:191864281},
         12:{income:0,ann:0,dep:0,short:0,other:0,salary:15000000,tax:4000000,promo:0,teacher:4608990,office:12928443,dorm:13938930,tuition:0,dormfee:0,meals:3900000,event:0,bus:1760000,card:0,car:3000000,misc:3500000,refund:0,advance:4000000,total_exp:66636363,bal:125227918},
-      });
+      }, d.actualData);
     }
     if (d.customExpRows) {
       // 신버전 항목(promo, dormfee, advance) 있으면 사용, 없으면 초기화
@@ -2150,7 +2153,7 @@ function loadData() {
     if (d.viewYear) S.viewYear = d.viewYear;
     if (d.yearData) { S.yearData = Object.assign({}, S.yearData, d.yearData); }
     if (d.settledMonths) {
-      S.settledMonths = Object.assign({}, d.settledMonths, {1:true,2:true,3:true,4:true,5:true,6:true,7:true});
+      S.settledMonths = Object.assign({1:true,2:true,3:true,4:true,5:true,6:true,7:true}, d.settledMonths);
     }
     if (d.events) S.events = d.events;
     if (d.salesTarget != null) S.salesTarget = d.salesTarget;
