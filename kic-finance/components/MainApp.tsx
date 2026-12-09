@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v57-carry
+// build: 20261209-v58-minus
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -295,7 +295,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
           <label style="font-size:10px;color:#94a3b8">종료월 (같으면 1회성)<select id="ex-end" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px;width:100%;margin-top:2px"><option value="1">1월</option><option value="2">2월</option><option value="3">3월</option><option value="4">4월</option><option value="5">5월</option><option value="6">6월</option><option value="7">7월</option><option value="8">8월</option><option value="9">9월</option><option value="10">10월</option><option value="11">11월</option><option value="12">12월</option></select></label>
           <select id="ex-type" onchange="updateExCategory()" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px;grid-column:1/-1"><option value="income">수입</option><option value="expense">지출</option><option value="rent_end">임대 계약 종료</option><option value="rent_start">임대 계약 시작</option></select>
           <select id="ex-category" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px;grid-column:1/-1"></select>
-          <input id="ex-amount" type="text" inputmode="numeric" placeholder="금액(원)" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px;text-align:right;grid-column:1/-1" oninput="this.value=this.value.replace(/[^0-9]/g,'').replace(/\\B(?=(\\d{3})+(?!\\d))/g,',')">
+          <input id="ex-amount" type="text" inputmode="text" placeholder="금액(원) 마이너스는 - 입력" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px;text-align:right;grid-column:1/-1" oninput="var n=this.value.trim().charAt(0)==='-'?'-':'';this.value=n+this.value.replace(/[^0-9]/g,'').replace(/\\B(?=(\\d{3})+(?!\\d))/g,',')">
           <div id="ex-rent-box" style="display:none;grid-column:1/-1;gap:5px;grid-template-columns:1fr 1fr">
             <input id="ex-rent-name" placeholder="물건명" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px;grid-column:1/-1">
             <input id="ex-deposit" type="text" inputmode="numeric" placeholder="보증금(원)" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px;text-align:right" oninput="this.value=this.value.replace(/[^0-9]/g,'').replace(/\\B(?=(\\d{3})+(?!\\d))/g,',')">
