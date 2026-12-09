@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v31-single-source
+// build: 20261209-v32-cleanup
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -369,10 +369,6 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
       </div>
       </div>
     </div>
-    <!-- 기존 업로드 상태 (하위 호환) -->
-    <div id="upload-status" style="display:none"></div>
-    <div style="display:none"><input type="file" id="file-input" accept=".xlsx,.xls,.csv" onchange="loadFile(this.files[0])"></div>
-
     </div>
   </div>
 </div>
@@ -507,49 +503,22 @@ function getIncRowDefs() {
   return S.customIncRows;
 }
 
-function editRowLabel(ri) {
-  const defs = getExpRowDefs();
-  const cur = defs[ri].label;
-  const newLabel = prompt('지출 행 이름 변경:', cur);
-  if (newLabel && newLabel.trim() && newLabel.trim() !== cur) {
-    defs[ri].label = newLabel.trim();
-    saveData(); render();
-  }
-}
-function delCustomRow(ri) {
-  const defs = getExpRowDefs();
-  if (!confirm(\`"\${defs[ri].label}" 행을 삭제하시겠습니까?\`)) return;
-  defs.splice(ri, 1);
-  saveData(); render();
-}
-function addCustomRow() {
-  const label = prompt('새 지출 행 이름:');
-  if (!label || !label.trim()) return;
-  getExpRowDefs().push({id:'custom_'+Date.now(), label:label.trim()});
-  saveData(); render();
-}
-function editIncRowLabel(ri) {
-  const defs = getIncRowDefs();
-  const cur = defs[ri].label;
-  const newLabel = prompt('수입 행 이름 변경:', cur);
-  if (newLabel && newLabel.trim() && newLabel.trim() !== cur) {
-    defs[ri].label = newLabel.trim();
-    saveData(); render();
-  }
-}
-function delIncRow(ri) {
-  const defs = getIncRowDefs();
-  if (!confirm(\`"\${defs[ri].label}" 행을 삭제하시겠습니까?\`)) return;
-  defs.splice(ri, 1);
-  saveData(); render();
-}
-function addIncRow() {
-  const label = prompt('새 수입 행 이름:');
-  if (!label || !label.trim()) return;
-  getIncRowDefs().push({id:'inc_custom_'+Date.now(), label:label.trim()});
-  saveData(); render();
-}
 
+// 확정된 1~12월 기본 실적(초기값). 호출할 때마다 새 객체를 돌려줌
+function bakedActual() { return {
+    1:{income:113215763,ann:84418550,dep:0,short:0,other:28797213,salary:22828642,tax:3897840,promo:0,teacher:0,office:13511025,dorm:14189500,tuition:12948500,dormfee:8880000,meals:0,event:0,bus:0,card:577700,car:2921200,misc:16273730,refund:0,advance:15622482,total_exp:111650619,bal:237088976},
+    2:{income:91198740,ann:0,dep:0,short:18000000,other:73198740,salary:25246433,tax:4654560,promo:0,teacher:0,office:13748537,dorm:8100400,tuition:965880,dormfee:0,meals:0,event:0,bus:1760000,card:83330,car:2455320,misc:70261490,refund:0,advance:148758708,total_exp:276034658,bal:52253058},
+    3:{income:158606766,ann:0,dep:0,short:147000000,other:11606766,salary:16510465,tax:3181750,promo:0,teacher:2739810,office:13036053,dorm:12681720,tuition:41170350,dormfee:8360000,meals:7848360,event:0,bus:1760000,card:386100,car:2458520,misc:3341600,refund:85248942,advance:0,total_exp:198723670,bal:12136154},
+    4:{income:116688628,ann:0,dep:0,short:100000000,other:16688628,salary:16277285,tax:3227940,promo:0,teacher:2533550,office:12812412,dorm:10097740,tuition:0,dormfee:8360000,meals:2917980,event:0,bus:1760000,card:1387770,car:2455320,misc:5559840,refund:0,advance:10153741,total_exp:77543578,bal:51281204},
+    5:{income:51108111,ann:21073349,dep:0,short:30000000,other:34762,salary:16484835,tax:3909270,promo:0,teacher:2264040,office:12647866,dorm:10688590,tuition:41170350,dormfee:0,meals:4024800,event:0,bus:1760000,card:4630980,car:2455320,misc:1437860,refund:0,advance:6500000,total_exp:107973911,bal:-5584596},
+    6:{income:96790018,ann:21763896,dep:0,short:63120000,other:11906122,salary:16379805,tax:3281880,promo:0,teacher:2648660,office:14226344,dorm:11624610,tuition:6393408,dormfee:0,meals:0,event:0,bus:1760000,card:71940,car:2455320,misc:2991776,refund:0,advance:0,total_exp:61833743,bal:29371679},
+    7:{income:88641826,ann:84362014,dep:0,short:0,other:4279812,salary:16524188,tax:3281220,promo:0,teacher:963890,office:11485232,dorm:11010080,tuition:14992000,dormfee:8360000,meals:2113020,event:0,bus:1760000,card:2284641,car:2895340,misc:4080371,refund:0,advance:3642780,total_exp:83392762,bal:34620743},
+    8:{income:80000000,ann:0,dep:0,short:0,other:0,salary:15000000,tax:4000000,promo:0,teacher:0,office:12928443,dorm:13938930,tuition:52000000,dormfee:0,meals:0,event:0,bus:1760000,card:0,car:3000000,misc:3500000,refund:0,advance:4000000,total_exp:110127373,bal:4493370},
+    9:{income:456000000,ann:456000000,dep:0,short:0,other:0,salary:15000000,tax:4000000,promo:0,teacher:4608990,office:12928443,dorm:13938930,tuition:0,dormfee:8360000,meals:3900000,event:0,bus:1760000,card:0,car:3000000,misc:3500000,refund:0,advance:4000000,total_exp:74996363,bal:385497007},
+    10:{income:0,ann:0,dep:0,short:0,other:0,salary:15000000,tax:4000000,promo:0,teacher:4608990,office:12928443,dorm:13938930,tuition:0,dormfee:0,meals:3900000,event:0,bus:1760000,card:0,car:3000000,misc:3500000,refund:0,advance:4000000,total_exp:66636363,bal:318860644},
+    11:{income:0,ann:0,dep:0,short:0,other:0,salary:15000000,tax:4000000,promo:0,teacher:4608990,office:12928443,dorm:13938930,tuition:52000000,dormfee:8360000,meals:3900000,event:0,bus:1760000,card:0,car:3000000,misc:3500000,refund:0,advance:4000000,total_exp:126996363,bal:191864281},
+    12:{income:0,ann:0,dep:0,short:0,other:0,salary:15000000,tax:4000000,promo:0,teacher:4608990,office:12928443,dorm:13938930,tuition:0,dormfee:0,meals:3900000,event:0,bus:1760000,card:0,car:3000000,misc:3500000,refund:0,advance:4000000,total_exp:66636363,bal:125227918},
+}; }
 const S = {
   startBalance: 235523832,
   viewYear: THIS_YEAR,
@@ -578,20 +547,7 @@ const S = {
     half_fee:   {label:'졸업반 반년비',   val:20000000, unit:'원/명'},
     deposit:    {label:'보증금(1인당)',    val:10000000, unit:'원/명'},
   },
-  actualData: {
-    1:{income:113215763,ann:84418550,dep:0,short:0,other:28797213,salary:22828642,tax:3897840,promo:0,teacher:0,office:13511025,dorm:14189500,tuition:12948500,dormfee:8880000,meals:0,event:0,bus:0,card:577700,car:2921200,misc:16273730,refund:0,advance:15622482,total_exp:111650619,bal:237088976},
-    2:{income:91198740,ann:0,dep:0,short:18000000,other:73198740,salary:25246433,tax:4654560,promo:0,teacher:0,office:13748537,dorm:8100400,tuition:965880,dormfee:0,meals:0,event:0,bus:1760000,card:83330,car:2455320,misc:70261490,refund:0,advance:148758708,total_exp:276034658,bal:52253058},
-    3:{income:158606766,ann:0,dep:0,short:147000000,other:11606766,salary:16510465,tax:3181750,promo:0,teacher:2739810,office:13036053,dorm:12681720,tuition:41170350,dormfee:8360000,meals:7848360,event:0,bus:1760000,card:386100,car:2458520,misc:3341600,refund:85248942,advance:0,total_exp:198723670,bal:12136154},
-    4:{income:116688628,ann:0,dep:0,short:100000000,other:16688628,salary:16277285,tax:3227940,promo:0,teacher:2533550,office:12812412,dorm:10097740,tuition:0,dormfee:8360000,meals:2917980,event:0,bus:1760000,card:1387770,car:2455320,misc:5559840,refund:0,advance:10153741,total_exp:77543578,bal:51281204},
-    5:{income:51108111,ann:21073349,dep:0,short:30000000,other:34762,salary:16484835,tax:3909270,promo:0,teacher:2264040,office:12647866,dorm:10688590,tuition:41170350,dormfee:0,meals:4024800,event:0,bus:1760000,card:4630980,car:2455320,misc:1437860,refund:0,advance:6500000,total_exp:107973911,bal:-5584596},
-    6:{income:96790018,ann:21763896,dep:0,short:63120000,other:11906122,salary:16379805,tax:3281880,promo:0,teacher:2648660,office:14226344,dorm:11624610,tuition:6393408,dormfee:0,meals:0,event:0,bus:1760000,card:71940,car:2455320,misc:2991776,refund:0,advance:0,total_exp:61833743,bal:29371679},
-    7:{income:88641826,ann:84362014,dep:0,short:0,other:4279812,salary:16524188,tax:3281220,promo:0,teacher:963890,office:11485232,dorm:11010080,tuition:14992000,dormfee:8360000,meals:2113020,event:0,bus:1760000,card:2284641,car:2895340,misc:4080371,refund:0,advance:3642780,total_exp:83392762,bal:34620743},
-    8:{income:80000000,ann:0,dep:0,short:0,other:0,salary:15000000,tax:4000000,promo:0,teacher:0,office:12928443,dorm:13938930,tuition:52000000,dormfee:0,meals:0,event:0,bus:1760000,card:0,car:3000000,misc:3500000,refund:0,advance:4000000,total_exp:110127373,bal:4493370},
-    9:{income:456000000,ann:456000000,dep:0,short:0,other:0,salary:15000000,tax:4000000,promo:0,teacher:4608990,office:12928443,dorm:13938930,tuition:0,dormfee:8360000,meals:3900000,event:0,bus:1760000,card:0,car:3000000,misc:3500000,refund:0,advance:4000000,total_exp:74996363,bal:385497007},
-    10:{income:0,ann:0,dep:0,short:0,other:0,salary:15000000,tax:4000000,promo:0,teacher:4608990,office:12928443,dorm:13938930,tuition:0,dormfee:0,meals:3900000,event:0,bus:1760000,card:0,car:3000000,misc:3500000,refund:0,advance:4000000,total_exp:66636363,bal:318860644},
-    11:{income:0,ann:0,dep:0,short:0,other:0,salary:15000000,tax:4000000,promo:0,teacher:4608990,office:12928443,dorm:13938930,tuition:52000000,dormfee:8360000,meals:3900000,event:0,bus:1760000,card:0,car:3000000,misc:3500000,refund:0,advance:4000000,total_exp:126996363,bal:191864281},
-    12:{income:0,ann:0,dep:0,short:0,other:0,salary:15000000,tax:4000000,promo:0,teacher:4608990,office:12928443,dorm:13938930,tuition:0,dormfee:0,meals:3900000,event:0,bus:1760000,card:0,car:3000000,misc:3500000,refund:0,advance:4000000,total_exp:66636363,bal:125227918},
-  },
+  actualData: bakedActual(),
   yearData: {
     2027:{
       1:{income:160000000,ann:120000000,dep:40000000,short:0,other:0,salary:15000000,tax:4000000,promo:0,teacher:0,office:12928443,dorm:13938930,tuition:65100000,dormfee:0,meals:0,event:0,bus:0,card:0,car:3000000,misc:3500000,refund:0,advance:4000000,total_exp:121467373,bal:163760545},
@@ -729,9 +685,6 @@ function calc() {
     else if (m===10)v+=t.regular.val*(mar_exist+g1m)+t.regular.val*g2s;
     return v;
   }
-  function getPropRent(type) {
-    return S.properties.filter(p=>(p.type||'office')===type).reduce((s,p)=>s+(parseInt(p.monthly_rent)||0),0);
-  }
   function getFixedCost(m) {
     const hasT=(m>=3&&m<=7)||(m>=9&&m<=12);
     const totalRent = S.properties.reduce((s,p)=>s+(parseInt(p.monthly_rent)||0),0);
@@ -775,7 +728,6 @@ function calc() {
       rowEventExp = evEff.expenseBonus;
       const extraInc = ensureEIA(m).reduce((s,x)=>s+(x.amount||0),0);
       rowInc=inc.total + rowEventInc + extraInc; rowDep=inc.dep; rowAnn=inc.ann;
-      const baseRent = S.properties.reduce((s,p)=>s+(parseInt(p.monthly_rent)||0),0);
       const rentAdj = getRentAdjustment(S.viewYear, m);
       const officeRentCalc = S.properties.filter(p=>(p.type||'office')==='office').reduce((s,p)=>s+(parseInt(p.monthly_rent)||0),0);
       const dormRentCalc = S.properties.filter(p=>(p.type||'office')==='dorm').reduce((s,p)=>s+(parseInt(p.monthly_rent)||0),0);
@@ -878,7 +830,6 @@ function renderMain(r) {
   if (yd) yd.textContent = S.viewYear + '년';
   const { bep } = bepInfo();
   const cur = totalActive();
-  const pct = Math.min(100, Math.round(cur/bep*100));
   const negMonths = r.rows.filter(x=>x.bal<0);
   const actualCount = r.rows.filter(x=>x.isActual).length;
 
@@ -1000,16 +951,11 @@ function renderDashboard(r) {
   r.rows.forEach((row, i) => {
     const m = i+1;
     const eiList = ensureEIA(m);
-    const eiAmt = eiList.reduce((s,x)=>s+(x.amount||0),0);
     const badge = row.isSettled
       ? '<span style="font-size:9px;color:#60a5fa;background:rgba(96,165,250,.12);padding:1px 5px;border-radius:3px">🔒정산</span>'
       : row.isActual
         ? '<span style="font-size:9px;color:#34d399;background:rgba(52,211,153,.12);padding:1px 5px;border-radius:3px">실적</span>'
         : '<span style="font-size:9px;color:#60a5fa;background:rgba(96,165,250,.12);padding:1px 5px;border-radius:3px">예측</span>';
-
-    const extraByCat = (type, cat) => S.extraEntries
-      .filter(e => e.year===S.viewYear && e.month===m && e.type===type && e.category===cat)
-      .reduce((s,e)=>s+(e.amount||0),0);
 
     // 변동사항(이벤트)은 개별 내역으로, 나머지 금액은 예상 수입/예상 지출로 합산
     const vi = [], ve = [], ci = [], ce = [];
@@ -1196,7 +1142,6 @@ function trySettle(m) {
   if (!chk.ok) { alert(chk.reason); return; }
   const bankBalance = chk.last;
   const r = calc();
-  const predictedCumBal = r.rows[m - 1].bal;
   const confirmed = confirm(
     \`\${MN[m-1]} 정산 완료 처리하시겠습니까?
 
@@ -1331,51 +1276,9 @@ function renderFixedCost() {
   renderRealestate();
 }
 
-function renderKeywordMapping() {
-  const el = document.getElementById('keyword-mapping');
-  if (!el) return;
-  el.innerHTML=Object.entries(CATEGORIES).map(([k,v])=>\`
-    <div class="mapping-row">
-      <span class="mapping-cat" style="display:flex;align-items:center;gap:6px">\${v.label}\${k.startsWith('custom_')?\`<button onclick="deleteCategory('\${k}')" style="background:#7f1d1d;border:none;color:#fca5a5;border-radius:3px;padding:1px 6px;font-size:10px;cursor:pointer">삭제</button>\`:''}</span>
-      <input class="mapping-keywords" id="kw-\${k}" value="\${v.keywords}" placeholder="키워드 (콤마 구분)" onchange="CATEGORIES['\${k}'].keywords=this.value;saveData()" onblur="CATEGORIES['\${k}'].keywords=this.value;saveData()">
-    </div>\`).join('') +
-    \`<div style="margin-top:10px;padding-top:10px;border-top:1px solid #252840">
-      <div style="display:flex;gap:8px;align-items:center">
-        <input id="new-cat-label" placeholder="새 카테고리 이름" style="flex:1;background:#0f1117;border:1px solid #334155;border-radius:6px;padding:6px 10px;color:#e2e8f0;font-size:12px">
-        <input id="new-cat-keywords" placeholder="키워드 (콤마 구분)" style="flex:2;background:#0f1117;border:1px solid #334155;border-radius:6px;padding:6px 10px;color:#e2e8f0;font-size:12px">
-        <button onclick="addNewCategory()" style="background:#1d4ed8;border:none;color:#bfdbfe;border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer">+ 추가</button>
-      </div>
-    </div>\`;
-}
 
-function addNewCategory() {
-  const label = document.getElementById('new-cat-label').value.trim();
-  if (!label) { alert('카테고리 이름을 입력하세요'); return; }
-  const keywords = document.getElementById('new-cat-keywords').value.trim();
-  const key = 'custom_' + Date.now();
-  CATEGORIES[key] = { label, keywords };
-  renderKeywordMapping();
-  saveData();
-}
 
-function deleteCategory(key) {
-  if (!key.startsWith('custom_')) return;
-  delete CATEGORIES[key];
-  renderKeywordMapping();
-  saveData();
-}
 
-function saveKeywords() {
-  Object.keys(CATEGORIES).forEach(k => {
-    const el = document.getElementById('kw-' + k);
-    if (el) CATEGORIES[k].keywords = el.value;
-  });
-  if (S.transactions.length > 0) {
-    S.transactions.forEach(tx => { tx.cat = categorize(tx.lk||tx.key||tx.desc, ''); });
-    rebuildActualData(); renderUncatPanel(); renderTxPreview(); render();
-  }
-  saveData();
-}
 
 function kwText(v) { return Array.isArray(v) ? v.join(',') : (typeof v === 'string' ? v : (v == null ? '' : String(v))); }
 
@@ -1457,31 +1360,7 @@ function renderUncatPanel() {
   </div>\`; }).join('');
 }
 
-function dropFile(ev){
-  ev.preventDefault();
-  ev.stopPropagation();
-  document.getElementById('drop-zone').classList.remove('drag');
-  const files = ev.dataTransfer ? ev.dataTransfer.files : null;
-  if (!files || files.length === 0) {
-    alert('⚠️ 드래그한 파일을 읽지 못했습니다.\\n\\n드롭존을 **클릭**해서 파일 선택창을 열어 주세요.\\n\\n(상세: artifact iframe 안으로 파일 드래그는 브라우저 보안 정책으로 자주 차단됩니다.)');
-    return;
-  }
-  loadFile(files[0]);
-}
 
-function loadFile(file) {
-  if(!file)return;
-  const reader=new FileReader();
-  reader.onload=function(e){
-    try {
-      const wb=XLSX.read(e.target.result,{type:'array'});
-      const ws=wb.Sheets[wb.SheetNames[0]];
-      const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
-      parseTransactions(rows);
-    } catch(err){ alert('파일 파싱 오류: '+err.message); }
-  };
-  reader.readAsArrayBuffer(file);
-}
 
 let _step1Rows=null, _step1Res=null;
 
@@ -1557,10 +1436,9 @@ function extractTx(rows) {
     if(out===0&&inc===0)continue;
     // 카테고리 열이 있으면 그 값 우선 사용 (이름 또는 코드), 모르는 이름은 기타지출 + 경고
     const _day=new Date(dt.ts).getUTCDate();
-    const _p=[]; r.forEach(function(v,idx){ if(idx===colDate||idx===colOut||idx===colIn||idx===colAmt||idx===colBal||idx===colCat||idx===colReview) return; const t=String(v===null||v===undefined?'':v).trim(); if(t===''||/^[\\d,.\\-\\s]+$/.test(t)) return; _p.push(t); });
-    const extraTxt=_p.join(' ');
-    const _m=[]; r.forEach(function(v,idx){ if(idx===colDate||idx===colOut||idx===colIn||idx===colAmt||idx===colBal||idx===colCat||idx===colReview||idx===colDesc||idx===colDetail) return; const t=String(v===null||v===undefined?'':v).trim(); if(t===''||/^[\\d,.\\-\\s]+$/.test(t)) return; _m.push(t); });
-    const key=(detail+' '+_m.join(' ')).trim()||desc;
+    const textCols=function(skip){ const o=[]; r.forEach(function(v,idx){ if(idx===colDate||idx===colOut||idx===colIn||idx===colAmt||idx===colBal||idx===colCat||idx===colReview||skip.indexOf(idx)>=0) return; const t=String(v===null||v===undefined?'':v).trim(); if(t===''||/^[\\d,.\\-\\s]+$/.test(t)) return; o.push(t); }); return o; };
+    const extraTxt=textCols([]).join(' ');
+    const key=(detail+' '+textCols([colDesc,colDetail]).join(' ')).trim()||desc;
     const amt=inc||out, kl=key.toLowerCase();
     const sp=SALARY_PEOPLE.some(function(n){ return (desc+' '+detail+' '+extraTxt).indexOf(n)>=0; });
     const emp=isPersonPay(detail, desc, key, out);
@@ -1585,13 +1463,6 @@ function extractTx(rows) {
       else if(CAT_ALIAS[rawCat.replace(/\\s/g,'')]) cat=CAT_ALIAS[rawCat.replace(/\\s/g,'')];
       else { cat=(inc>0&&out===0)?'income':'misc'; unknown[rawCat]=(unknown[rawCat]||0)+1; }
     } else {
-      const parts=[];
-      r.forEach(function(v,idx){
-        if(idx===colDate||idx===colOut||idx===colIn||idx===colAmt||idx===colBal||idx===colCat||idx===colReview) return;
-        const t=String(v===null||v===undefined?'':v).trim();
-        if(t===''||/^[\\d,.\\-\\s]+$/.test(t)) return;
-        parts.push(t);
-      });
       cat=categorize(lk, '', amtDiff!==undefined);
       // 키워드에 안 걸린 입금은 수입으로 (출금은 기타지출 유지)
       if(cat==='misc' && inc>0 && out===0) cat='income';
@@ -1626,21 +1497,9 @@ function applyParsed(res) {
   Object.assign(S.monthEndBalances, res.balByMonth);
   rebuildActualData(); renderUncatPanel();
   const detMonths=Object.keys(S.monthEndBalances).map(Number).filter(m=>m>0);
-  const statusEl=document.getElementById('upload-status');
-  if(statusEl){
-    if(detMonths.length>0){
-      const maxM=Math.max(...detMonths);
-      statusEl.style.color='#34d399';
-      statusEl.textContent='✅ '+maxM+'월까지 거래 내역 감지됨 ('+detMonths.sort((a,b)=>a-b).join(', ')+'월)';
-    } else {
-      statusEl.style.color='#f59e0b';
-      statusEl.textContent='⚠️ 월말 잔고 콜럼 미감지';
-    }
-  }
   render();
 }
 
-function parseTransactions(rows) { applyParsed(extractTx(rows)); }
 
 function _fmtDate(ts){ const d=new Date(ts); return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0'); }
 
@@ -1956,8 +1815,6 @@ function renderRealestate() {
     </tr>\`;
   }).join('');
   const totDep = S.properties.reduce((s,p)=>s+(parseInt(p.deposit)||0), 0);
-  const totRent = S.properties.reduce((s,p)=>s+(parseInt(p.monthly_rent)||0), 0);
-  const totMaint = S.properties.reduce((s,p)=>s+(parseInt(p.maintenance)||0), 0);
   const offRent2 = S.properties.filter(p=>(p.type||'office')==='office').reduce((s,p)=>s+(parseInt(p.monthly_rent)||0),0);
   const domRent2 = S.properties.filter(p=>(p.type||'office')==='dorm').reduce((s,p)=>s+(parseInt(p.monthly_rent)||0),0);
   const othRent2 = S.properties.filter(p=>(p.type||'office')==='other').reduce((s,p)=>s+(parseInt(p.monthly_rent)||0),0);
@@ -1981,52 +1838,6 @@ function ensureEIA(month) {
   return S.extraIncome[month];
 }
 
-function editPlanIncome(month) {
-  ensureEIA(month);
-  const overlay = document.createElement('div');
-  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;display:flex;align-items:center;justify-content:center';
-
-  function refreshList() {
-    const list = S.extraIncome[month];
-    const container = overlay.querySelector('#ei-list');
-    container.innerHTML = '';
-    if (!list.length) {
-      container.innerHTML = '<div style="color:#475569;font-size:12px;padding:8px 0">항목 없음. 아래 버튼으로 추가하세요.</div>';
-      return;
-    }
-    list.forEach((ei, idx) => {
-      const row = document.createElement('div');
-      row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #252840';
-      const amtInp = document.createElement('input');
-      amtInp.type = 'number'; amtInp.min = '0'; amtInp.value = ei.amount || 0; amtInp.placeholder = '금액(원)';
-      amtInp.style.cssText = 'width:90px;background:#0f1117;border:1px solid #334155;border-radius:6px;padding:6px;color:#e2e8f0;font-size:13px';
-      amtInp.onchange = () => { S.extraIncome[month][idx].amount = parseInt(amtInp.value) || 0; };
-      const lblInp = document.createElement('input');
-      lblInp.type = 'text'; lblInp.value = ei.label || ''; lblInp.placeholder = '내역';
-      lblInp.style.cssText = 'flex:1;background:#0f1117;border:1px solid #334155;border-radius:6px;padding:6px;color:#e2e8f0;font-size:13px';
-      lblInp.onchange = () => { S.extraIncome[month][idx].label = lblInp.value; };
-      const delBtn = document.createElement('button');
-      delBtn.textContent = '삭제'; delBtn.style.cssText = 'padding:4px 8px;border:none;border-radius:4px;background:#7f1d1d;color:#fca5a5;cursor:pointer;font-size:12px';
-      delBtn.onclick = () => { S.extraIncome[month].splice(idx, 1); refreshList(); };
-      row.appendChild(amtInp); row.appendChild(lblInp); row.appendChild(delBtn);
-      container.appendChild(row);
-    });
-  }
-
-  overlay.innerHTML = \`<div style="background:#1e2235;border:1px solid #334155;border-radius:12px;padding:24px;min-width:320px;max-width:420px;width:90%">
-    <div style="font-size:14px;color:#a78bfa;font-weight:700;margin-bottom:14px">\${month}월 추가수입 목록</div>
-    <div id="ei-list" style="max-height:240px;overflow-y:auto;margin-bottom:4px"></div>
-    <button id="ei-add" style="margin-top:10px;width:100%;padding:8px;border:1px dashed #334155;border-radius:6px;background:transparent;color:#a78bfa;cursor:pointer;font-size:13px">+ 항목 추가</button>
-    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
-      <button id="ei-ok" style="padding:8px 20px;border:none;border-radius:6px;background:#7c3aed;color:#fff;cursor:pointer">확인</button>
-    </div>
-  </div>\`;
-  document.body.appendChild(overlay);
-  refreshList();
-  overlay.querySelector('#ei-add').onclick = () => { S.extraIncome[month].push({amount:0, label:''}); refreshList(); };
-  overlay.querySelector('#ei-ok').onclick = () => { overlay.remove(); saveData(); render(); };
-  overlay.addEventListener('keydown', e => { if(e.key==='Escape'){ overlay.remove(); saveData(); render(); } });
-}
 
 function editExtraExpense(month, td) {
   const cur = S.extraExpense[month] || {};
@@ -2125,21 +1936,7 @@ function loadData() {
     if (d.tuition) Object.entries(d.tuition).forEach(([k,v])=>{ if(S.tuition[k]) S.tuition[k].val=mig(v); });
     if (d.actualData) {
       // 하드코딩된 1~7월 실적은 localStorage보다 우선 (항상 유지)
-      const hardcoded = {1:true,2:true,3:true,4:true,5:true,6:true,7:true};
-      S.actualData = Object.assign({}, {
-        1:{income:113215763,ann:84418550,dep:0,short:0,other:28797213,salary:22828642,tax:3897840,promo:0,teacher:0,office:13511025,dorm:14189500,tuition:12948500,dormfee:8880000,meals:0,event:0,bus:0,card:577700,car:2921200,misc:16273730,refund:0,advance:15622482,total_exp:111650619,bal:237088976},
-        2:{income:91198740,ann:0,dep:0,short:18000000,other:73198740,salary:25246433,tax:4654560,promo:0,teacher:0,office:13748537,dorm:8100400,tuition:965880,dormfee:0,meals:0,event:0,bus:1760000,card:83330,car:2455320,misc:70261490,refund:0,advance:148758708,total_exp:276034658,bal:52253058},
-        3:{income:158606766,ann:0,dep:0,short:147000000,other:11606766,salary:16510465,tax:3181750,promo:0,teacher:2739810,office:13036053,dorm:12681720,tuition:41170350,dormfee:8360000,meals:7848360,event:0,bus:1760000,card:386100,car:2458520,misc:3341600,refund:85248942,advance:0,total_exp:198723670,bal:12136154},
-        4:{income:116688628,ann:0,dep:0,short:100000000,other:16688628,salary:16277285,tax:3227940,promo:0,teacher:2533550,office:12812412,dorm:10097740,tuition:0,dormfee:8360000,meals:2917980,event:0,bus:1760000,card:1387770,car:2455320,misc:5559840,refund:0,advance:10153741,total_exp:77543578,bal:51281204},
-        5:{income:51108111,ann:21073349,dep:0,short:30000000,other:34762,salary:16484835,tax:3909270,promo:0,teacher:2264040,office:12647866,dorm:10688590,tuition:41170350,dormfee:0,meals:4024800,event:0,bus:1760000,card:4630980,car:2455320,misc:1437860,refund:0,advance:6500000,total_exp:107973911,bal:-5584596},
-        6:{income:96790018,ann:21763896,dep:0,short:63120000,other:11906122,salary:16379805,tax:3281880,promo:0,teacher:2648660,office:14226344,dorm:11624610,tuition:6393408,dormfee:0,meals:0,event:0,bus:1760000,card:71940,car:2455320,misc:2991776,refund:0,advance:0,total_exp:61833743,bal:29371679},
-        7:{income:88641826,ann:84362014,dep:0,short:0,other:4279812,salary:16524188,tax:3281220,promo:0,teacher:963890,office:11485232,dorm:11010080,tuition:14992000,dormfee:8360000,meals:2113020,event:0,bus:1760000,card:2284641,car:2895340,misc:4080371,refund:0,advance:3642780,total_exp:83392762,bal:34620743},
-        8:{income:80000000,ann:0,dep:0,short:0,other:0,salary:15000000,tax:4000000,promo:0,teacher:0,office:12928443,dorm:13938930,tuition:52000000,dormfee:0,meals:0,event:0,bus:1760000,card:0,car:3000000,misc:3500000,refund:0,advance:4000000,total_exp:110127373,bal:4493370},
-        9:{income:456000000,ann:456000000,dep:0,short:0,other:0,salary:15000000,tax:4000000,promo:0,teacher:4608990,office:12928443,dorm:13938930,tuition:0,dormfee:8360000,meals:3900000,event:0,bus:1760000,card:0,car:3000000,misc:3500000,refund:0,advance:4000000,total_exp:74996363,bal:385497007},
-        10:{income:0,ann:0,dep:0,short:0,other:0,salary:15000000,tax:4000000,promo:0,teacher:4608990,office:12928443,dorm:13938930,tuition:0,dormfee:0,meals:3900000,event:0,bus:1760000,card:0,car:3000000,misc:3500000,refund:0,advance:4000000,total_exp:66636363,bal:318860644},
-        11:{income:0,ann:0,dep:0,short:0,other:0,salary:15000000,tax:4000000,promo:0,teacher:4608990,office:12928443,dorm:13938930,tuition:52000000,dormfee:8360000,meals:3900000,event:0,bus:1760000,card:0,car:3000000,misc:3500000,refund:0,advance:4000000,total_exp:126996363,bal:191864281},
-        12:{income:0,ann:0,dep:0,short:0,other:0,salary:15000000,tax:4000000,promo:0,teacher:4608990,office:12928443,dorm:13938930,tuition:0,dormfee:0,meals:3900000,event:0,bus:1760000,card:0,car:3000000,misc:3500000,refund:0,advance:4000000,total_exp:66636363,bal:125227918},
-      }, d.actualData);
+      S.actualData = Object.assign({}, bakedActual(), d.actualData);
     }
     if (d.customExpRows) {
       // 신버전 항목(promo, dormfee, advance) 있으면 사용, 없으면 초기화
@@ -2184,7 +1981,6 @@ loadData();
 applySavedGrades();
 initEventYearSelect();
 renderFixedCost();
-renderKeywordMapping();
 renderRealestate();
 render();
 renderEventList();
