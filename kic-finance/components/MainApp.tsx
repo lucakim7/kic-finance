@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v16-won-units
+// build: 20261209-v17-upload2
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -355,13 +355,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
         </label>
         <input type="file" id="file-input-step2" accept=".xlsx,.xls,.csv" onchange="loadStep2(this.files[0])" style="display:none">
         <div id="step2-status" style="margin-top:10px;font-size:11px;color:#64748b;padding:6px 8px;background:#0f1117;border-radius:5px">대기 중</div>
-      </div>
-    </div>
-    <!-- 기존 업로드 상태 (하위 호환) -->
-    <div id="upload-status" style="display:none"></div>
-    <div style="display:none"><input type="file" id="file-input" accept=".xlsx,.xls,.csv" onchange="loadFile(this.files[0])"></div>
-
-    <div class="card">
+    <div class="card" style="margin:12px 0 0">
       <div class="card-title">📊 월별 실적 집계 (업로드 기준) <span style="font-size:11px;color:#64748b">— 완료를 풀고 다시 업로드한 뒤 확정하면 그 값으로 수정됩니다</span></div>
       <div class="table-wrap">
         <table id="monthly-actual-tbl">
@@ -373,6 +367,12 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
           <tbody id="monthly-actual-body"></tbody>
         </table>
       </div>
+      </div>
+    </div>
+    <!-- 기존 업로드 상태 (하위 호환) -->
+    <div id="upload-status" style="display:none"></div>
+    <div style="display:none"><input type="file" id="file-input" accept=".xlsx,.xls,.csv" onchange="loadFile(this.files[0])"></div>
+
     </div>
   </div>
 </div>
@@ -1673,25 +1673,6 @@ function loadStep2(file) {
       const unk=Object.keys(res.unknown);
       st.style.color=unk.length?'#f59e0b':'#34d399';
       st.textContent='✅ '+S.transactions.length+'건 집계 완료 — '+months+'개월 반영됨'+(unk.length?' · ⚠️ 알 수 없는 카테고리('+unk.join(', ')+')는 기타지출로 처리':'');
-      // 처리 내용 정리
-      const sm=summarizeTx(res.txList,res.balByMonth,res.balInfo);
-      const lab=function(k){ return (CATEGORIES[k]&&CATEGORIES[k].label)||k; };
-      const L=['■ 처리 내용 ('+S.transactions.length+'건)'];
-      L.push('· 분류별');
-      Object.keys(sm.cats).forEach(function(k){ L.push('   '+lab(k)+' '+sm.cats[k].n+'건 / 입금 '+sm.cats[k].inc.toLocaleString()+' / 출금 '+sm.cats[k].out.toLocaleString()); });
-      L.push('· 월별 (월말 결산 잔고 = 그 달 마지막 거래일의 마지막 잔고)');
-      Object.keys(sm.months).map(Number).sort((a,b)=>a-b).forEach(function(m){
-        const b=res.balByMonth[m], bi=res.balInfo[m];
-        L.push('   '+m+'월 입금 '+sm.months[m].inc.toLocaleString()+' / 출금 '+sm.months[m].out.toLocaleString()+' / 월말 잔고 '+(b===undefined?'-':b.toLocaleString()+' ('+_fmtDate(bi.ts)+')'));
-      });
-      if(sm.nIgnored) L.push('· 미반영 '+sm.nIgnored+'건 (수입 외 분류의 입금 '+sm.ignoredIn.toLocaleString()+' / 수입 분류의 출금 '+sm.ignoredOut.toLocaleString()+')');
-      let box=document.getElementById('step2-summary');
-      if(!box){
-        box=document.createElement('div'); box.id='step2-summary';
-        box.style.cssText='margin-top:8px;font-size:11px;color:#94a3b8;padding:8px;background:#0f1117;border-radius:5px;white-space:pre-wrap;line-height:1.6;max-height:260px;overflow:auto';
-        st.parentNode.insertBefore(box, st.nextSibling);
-      }
-      box.textContent=L.join('\\n');
       // step2 카드 테두리 강조
       document.getElementById('step2-card').style.borderColor='#a78bfa';
     } catch(err){ st.style.color='#f87171'; st.textContent='오류: '+err.message; }
@@ -1705,8 +1686,9 @@ function compareLearn(txList) {
   txList.forEach(function(t){
     const key = (t.desc || '').toLowerCase();
     if (!key.trim()) return;
-    const o = g[key] || (g[key] = { desc: t.desc, n: 0, inc: 0, out: 0, cats: {}, known: S.customCategoryMap[key] !== undefined, prev: null });
+    const o = g[key] || (g[key] = { desc: t.desc, n: 0, inc: 0, out: 0, cats: {}, known: S.customCategoryMap[key] !== undefined, prev: null, det: {} });
     if (o.prev === null) { let p = categorize(t.desc, t.extra || t.detail); if (p === 'misc' && t.inc > 0 && t.out === 0) p = 'income'; o.prev = S.customCategoryMap[key] !== undefined ? S.customCategoryMap[key] : p; }
+    const dk = (t.detail || t.desc || '').trim(); o.det[dk] = (o.det[dk] || 0) + 1;
     o.n++; o.inc += t.inc; o.out += t.out; o.cats[t.cat] = (o.cats[t.cat] || 0) + 1;
   });
   const lab = k => (CATEGORIES[k] && CATEGORIES[k].label) || k;
@@ -1717,7 +1699,7 @@ function compareLearn(txList) {
     const cat = cs[0];
     S.customCategoryMap[key] = cat;
     if (o.prev !== cat) rows.push({ kind: '변경', o, prev: lab(o.prev), now: lab(cat) });
-    else if (!o.known) rows.push({ kind: '신규', o, prev: lab(o.prev), now: lab(cat) });
+    
   });
   const ord = { '충돌': 0, '변경': 1, '신규': 2 };
   rows.sort((a, b) => ord[a.kind] - ord[b.kind] || (b.o.inc + b.o.out) - (a.o.inc + a.o.out));
@@ -1727,13 +1709,14 @@ function renderCompare(cmp, st) {
   let box = document.getElementById('step2-compare');
   if (!box) { box = document.createElement('div'); box.id = 'step2-compare'; st.parentNode.appendChild(box); }
   const cnt = k => cmp.rows.filter(r => r.kind === k).length;
+  const dets = o => { const ks = Object.keys(o.det).sort((a, b) => o.det[b] - o.det[a]); return ks.slice(0, 3).join(', ') + (ks.length > 3 ? ' 외 ' + (ks.length - 3) + '종' : ''); };
   const color = { '충돌': '#f87171', '변경': '#fbbf24', '신규': '#38bdf8' };
   const shown = cmp.rows.slice(0, 300);
-  box.innerHTML = \`<div style="margin-top:10px;font-size:12px;font-weight:700;color:#e2e8f0">🔎 분류 확인 (적요 \${cmp.total}종 중 변경 \${cnt('변경')} · 신규 \${cnt('신규')} · 충돌 \${cnt('충돌')})</div>
-    <div style="font-size:10px;color:#94a3b8;margin:3px 0 6px">이 파일의 분류는 기본 데이터로 저장되어 다음 업로드부터 자동 적용됩니다. 충돌(같은 적요가 다르게 분류됨)은 저장하지 않았습니다.</div>\`
-    + (shown.length ? \`<div style="max-height:320px;overflow:auto"><table style="width:100%;font-size:11px;border-collapse:collapse"><thead><tr>\${['구분','적요','건수','금액','기존 분류','확정 분류'].map(x=>\`<th style="padding:4px 6px;background:#252840;color:#94a3b8;text-align:left;position:sticky;top:0">\${x}</th>\`).join('')}</tr></thead><tbody>\`
-    + shown.map(r => \`<tr style="border-bottom:1px solid #1e2135"><td style="padding:4px 6px;color:\${color[r.kind]};font-weight:700">\${r.kind}</td><td style="padding:4px 6px">\${r.o.desc}</td><td style="padding:4px 6px;text-align:right">\${r.o.n}</td><td style="padding:4px 6px;text-align:right">\${(r.o.inc||r.o.out).toLocaleString()}</td><td style="padding:4px 6px">\${r.prev}</td><td style="padding:4px 6px">\${r.now}</td></tr>\`).join('')
-    + \`</tbody></table></div>\` + (cmp.rows.length > 300 ? \`<div style="font-size:10px;color:#64748b">상위 300종만 표시 (전체 \${cmp.rows.length}종)</div>\` : '') : '<div style="color:#34d399;font-size:11px">변경되거나 새로운 적요가 없습니다.</div>');
+  box.innerHTML = \`<div style="margin-top:10px;font-size:12px;font-weight:700;color:#e2e8f0">🔎 기존 분류와 달라진 내역 (변경 \${cnt('변경')} · 충돌 \${cnt('충돌')})</div>
+    <div style="font-size:10px;color:#94a3b8;margin:3px 0 6px">이 파일의 분류는 기본 데이터로 저장되어 다음 업로드부터 자동 적용됩니다. 충돌(같은 항목이 다르게 분류됨)은 저장하지 않았습니다.</div>\`
+    + (shown.length ? \`<div style="max-height:320px;overflow:auto"><table style="width:100%;font-size:11px;border-collapse:collapse"><thead><tr>\${['구분','기재내용','건수','금액','기존 분류','확정 분류'].map(x=>\`<th style="padding:4px 6px;background:#252840;color:#94a3b8;text-align:left;position:sticky;top:0">\${x}</th>\`).join('')}</tr></thead><tbody>\`
+    + shown.map(r => \`<tr style="border-bottom:1px solid #1e2135"><td style="padding:4px 6px;color:\${color[r.kind]};font-weight:700">\${r.kind}</td><td style="padding:4px 6px;text-align:left">\${dets(r.o)}</td><td style="padding:4px 6px;text-align:right">\${r.o.n}</td><td style="padding:4px 6px;text-align:right">\${(r.o.inc||r.o.out).toLocaleString()}</td><td style="padding:4px 6px;text-align:left">\${r.prev}</td><td style="padding:4px 6px;text-align:left">\${r.now}</td></tr>\`).join('')
+    + \`</tbody></table></div>\` + (cmp.rows.length > 300 ? \`<div style="font-size:10px;color:#64748b">상위 300종만 표시 (전체 \${cmp.rows.length}종)</div>\` : '') : '<div style="color:#34d399;font-size:11px">기존 분류와 달라진 내역이 없습니다.</div>');
 }
 
 function parseNum(v){
