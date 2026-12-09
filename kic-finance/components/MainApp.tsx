@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v20-person
+// build: 20261209-v21-dayrule
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -1358,8 +1358,9 @@ function getKeywords(cat) {
 }
 
 function categorize(desc, extra) {
-  const d = (desc || '').toLowerCase();
-  if (S.customCategoryMap[d]) return S.customCategoryMap[d];
+  const d0 = (desc || '').toLowerCase(), d = d0.replace(/#d\\d+$/, '');
+  if (S.customCategoryMap[d0]) return S.customCategoryMap[d0];
+  if (d !== d0 && S.customCategoryMap[d]) return S.customCategoryMap[d];
   const text = (d + ' ' + String(extra || '').toLowerCase());
   for (const [cat] of Object.entries(CATEGORIES)) {
     if (cat === 'misc') continue;
@@ -1521,7 +1522,7 @@ function extractTx(rows) {
     const _m=[]; r.forEach(function(v,idx){ if(idx===colDate||idx===colOut||idx===colIn||idx===colAmt||idx===colBal||idx===colCat||idx===colDesc||idx===colDetail) return; const t=String(v===null||v===undefined?'':v).trim(); if(t===''||/^[\\d,.\\-\\s]+$/.test(t)) return; _m.push(t); });
     const key=(detail+' '+_m.join(' ')).trim()||desc;
     const emp=isPersonPay(detail, desc, key, out);
-    const lk=(emp&&_day!==PAYDAY)?key+'#기타':key;
+    const lk=(emp&&_day!==PAYDAY)?key+'#기타':key+'#d'+_day;
     let cat;
     if(colCat>=0){
       const rawCat=String(r[colCat]||'').trim();
@@ -1698,22 +1699,24 @@ function compareLearn(txList) {
     if (t.emp && t.out > 0 && t.day === PAYDAY) return;
     const key = (t.lk || t.key || t.desc || '').toLowerCase();
     if (!key.trim()) return;
-    const o = g[key] || (g[key] = { desc: (t.key || t.desc) + (t.lk && t.lk !== t.key ? ' (25일 외 개인 지급)' : ''), emp: !!t.emp, n: 0, inc: 0, out: 0, cats: {}, known: S.customCategoryMap[key] !== undefined, prev: null, det: {} });
+    const o = g[key] || (g[key] = { desc: (t.key || t.desc) + (/#d(\\d+)$/.test(t.lk || '') ? ' (' + RegExp.$1 + '일)' : (t.lk && t.lk !== t.key ? ' (25일 외 개인 지급)' : '')), emp: !!t.emp, n: 0, inc: 0, out: 0, cats: {}, known: S.customCategoryMap[key] !== undefined, prev: null, det: {} });
     if (o.prev === null) { let p = categorize(t.lk || t.key || t.desc, ''); if (p === 'misc' && t.inc > 0 && t.out === 0) p = 'income'; o.prev = S.customCategoryMap[key] !== undefined ? S.customCategoryMap[key] : p; }
     const dk = (t.detail || t.desc || '').trim(); o.det[dk] = (o.det[dk] || 0) + 1;
     o.n++; o.inc += t.inc; o.out += t.out; o.cats[t.cat] = (o.cats[t.cat] || 0) + 1;
   });
   const lab = k => (CATEGORIES[k] && CATEGORIES[k].label) || k;
-  const rows = [];
+  const rows = [], bases = {};
   Object.keys(g).forEach(function(key){
     const o = g[key], cs = Object.keys(o.cats);
     if (cs.length > 1) { rows.push({ kind: '충돌', o, prev: lab(o.prev), now: cs.map(c => lab(c) + ' ' + o.cats[c] + '건').join(' / ') }); return; }
     const cat = cs[0];
+    if (!o.emp) { const bk = key.replace(/#d\\d+$/, ''); (bases[bk] || (bases[bk] = {}))[cat] = 1; }
     if (o.emp && cat === 'misc') { rows.push({ kind: '확인필요', o, prev: '-', now: lab(cat) }); return; }
     S.customCategoryMap[key] = cat;
     if (o.prev !== cat) rows.push({ kind: '변경', o, prev: lab(o.prev), now: lab(cat) });
     
   });
+  Object.keys(bases).forEach(function(bk){ const cs = Object.keys(bases[bk]); if (cs.length === 1) S.customCategoryMap[bk] = cs[0]; });
   const ord = { '확인필요': 0, '충돌': 1, '변경': 2, '신규': 3 };
   rows.sort((a, b) => ord[a.kind] - ord[b.kind] || (b.o.inc + b.o.out) - (a.o.inc + a.o.out));
   return { rows, total: Object.keys(g).length };
