@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v23-settle
+// build: 20261209-v24-head
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -900,7 +900,7 @@ function renderMain(r) {
   const headRow = \`<tr>\${thd('내역')}\${R.map((_,i)=>{
     const danger=R[i].bal<0, settled=R[i].isSettled;
     const tag = settled ? '<span class="settled-icon">🔒</span>' : '';
-    return \`<th\${danger?' style="color:#f87171"':''}>\${MN[i]}\${danger?' ⚠️':''}\${tag}</th>\`;
+    return \`<th\${danger?' style="color:#f87171"':''}>\${MN[i]}\${tag}</th>\`;
   }).join('')}\${thd('합계')}</tr>\`;
   const elHead = document.getElementById('cf-head'); if(elHead) elHead.innerHTML = headRow;
 
