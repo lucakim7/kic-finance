@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v26-direction
+// build: 20261209-v27-tuitionin
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -663,7 +663,8 @@ const CATEGORIES = {
   meals:    { label: '급식·기타',keywords: '급식,식사,식비,meal,식당,구내' },
   tuition:  { label: '학비(학교)',keywords: '학교,학비,등록금,tuition,납부' },
   advance:  { label: '가수금',   keywords: '' },
-  income:   { label: '수입',     keywords: '연간비,보증금,학부모,입금,수납,fee' },
+  tuitionin:{ label: '학비 수입', keywords: '연간비,학부모,수납' },
+  income:   { label: '수입',     keywords: '보증금,입금,fee' },
   misc:     { label: '기타지출', keywords: '' },
 };
 
@@ -1406,18 +1407,20 @@ function rebuildActualData() {
     const mTx = txList.filter(x => x.month === m);
     if (!mTx.length) continue;
     const shortIn = mTx.reduce((s,x) => s+(x.cat==='advance'?x.inc:0), 0);
-    const income = mTx.reduce((s,x) => s+(x.cat==='income'?x.inc:0), 0) + shortIn;
+    const tuitIn = mTx.reduce((s,x) => s+(x.cat==='tuitionin'?x.inc:0), 0);
+    const otherIn = mTx.reduce((s,x) => s+(x.cat==='income'?x.inc:0), 0);
+    const income = tuitIn + otherIn + shortIn;
     const sumCat = (c) => mTx.reduce((s,x) => s+(x.cat===c?x.out:0), 0);  
     const salary=sumCat('salary'), dorm=sumCat('dorm'), bus=sumCat('transport');
     const tax=sumCat('tax'), teacher=sumCat('teacher'), office=sumCat('office');
     const meals=sumCat('meals'), tuition=sumCat('tuition'), misc=sumCat('misc'), advance=sumCat('advance');
     const dep=mTx.reduce((s,x)=>s+(x.cat==='income'&&((x.key||'')+x.desc).includes('보증금')?x.inc:0),0);
-    const ann=income-dep-shortIn;
+    const ann=tuitIn, other=otherIn-dep;
     const transport=bus;
     const misc_exp=misc;
     const total_exp=salary+dorm+bus+tax+teacher+office+meals+tuition+misc+advance;
     const bal=S.monthEndBalances[m]||undefined;
-    S.actualData[m]={income,dep,ann,short:shortIn,advance,other:0,salary,dorm,transport,bus,tax,teacher,office,meals,tuition,misc,misc_exp,total_exp,net:income-total_exp,bal};
+    S.actualData[m]={income,dep,ann,short:shortIn,advance,other,salary,dorm,transport,bus,tax,teacher,office,meals,tuition,misc,misc_exp,total_exp,net:income-total_exp,bal};
   }
 }
 
@@ -1495,7 +1498,7 @@ function isPersonPay(detail, desc, key, out) {
   return out > 0 && /^[가-힣]{2,4}$/.test(nm) && !ORG_WORDS.test(nm) && categorize(nm, '') === 'misc';
 }
 // 엑셀 카테고리 열에 현금흐름표 이름으로 적힌 경우도 인식 (공백 제거 후 비교)
-const CAT_ALIAS = { '외부기숙사비':'dorm','외부기숙사임대료':'dorm','외부기숙사':'dorm','외부':'dorm','통학버스비':'transport','통학버스':'transport','법인차량':'transport','법인차량비':'transport','법인카드':'misc','사무실임대료':'office','기타수입':'income','기타지출':'misc','행사비':'misc','홍보':'misc','홍보및행사비':'misc','홍보및출장비':'misc','행사비및문화체험':'misc','가수금출금':'advance','가수금입금':'advance','가수금지출':'advance','가수금수입':'advance','급식비':'meals','급식':'meals','세금및보험료':'tax','세금보험':'tax','한국어강사료':'teacher','학비(수업료,운영지원비)':'tuition','직원급여':'salary','학비수입':'income','학비입금':'income','학생보증금입금':'income','학생보증금출금':'income','보증금':'income' };
+const CAT_ALIAS = { '외부기숙사비':'dorm','외부기숙사임대료':'dorm','외부기숙사':'dorm','외부':'dorm','통학버스비':'transport','통학버스':'transport','법인차량':'transport','법인차량비':'transport','법인카드':'misc','사무실임대료':'office','기타수입':'income','기타지출':'misc','행사비':'misc','홍보':'misc','홍보및행사비':'misc','홍보및출장비':'misc','행사비및문화체험':'misc','가수금출금':'advance','가수금입금':'advance','가수금지출':'advance','가수금수입':'advance','급식비':'meals','급식':'meals','세금및보험료':'tax','세금보험':'tax','한국어강사료':'teacher','학비(수업료,운영지원비)':'tuition','직원급여':'salary','학비수입':'tuitionin','학비입금':'tuitionin','학생보증금입금':'income','학생보증금출금':'income','보증금':'income' };
 function extractTx(rows) {
   let headerIdx=-1, colDate=-1, colDesc=-1, colDetail=-1, colOut=-1, colIn=-1, colAmt=-1, colBal=-1, colCat=-1;
   for(let i=0;i<Math.min(10,rows.length);i++){
@@ -1553,7 +1556,7 @@ function extractTx(rows) {
       if(byLabel) cat=byLabel[0];
       else if(!rawCat) cat='misc';
       else if(CATEGORIES[rawCat]) cat=rawCat;
-      else if(rawCat.replace(/\\s/g,'')==='학비') cat=(inc>0&&out===0)?'income':'tuition';
+      else if(rawCat.replace(/\\s/g,'')==='학비') cat=(inc>0&&out===0)?'tuitionin':'tuition';
       else if(CAT_ALIAS[rawCat.replace(/\\s/g,'')]) cat=CAT_ALIAS[rawCat.replace(/\\s/g,'')];
       else { cat=(inc>0&&out===0)?'income':'misc'; unknown[rawCat]=(unknown[rawCat]||0)+1; }
     } else {
@@ -1573,7 +1576,7 @@ function extractTx(rows) {
         if(out>0) cat=(_day===PAYDAY)?'salary':'advance'; else if(inc>0) cat='advance';
       }
     }
-        const mism = (cat==='income') ? (out>0&&inc===0) : (cat==='advance' ? false : (inc>0&&out===0));
+        const mism = (cat==='income'||cat==='tuitionin') ? (out>0&&inc===0) : (cat==='advance' ? false : (inc>0&&out===0));
     txList.push({ month:dt.m, desc, detail, key, lk, emp, mism, day:_day, out, inc, cat, rowIdx:i, extra: extraTxt });
   }
 
@@ -1616,7 +1619,8 @@ function _fmtDate(ts){ const d=new Date(ts); return d.getUTCFullYear()+'-'+Strin
 
 // 분류별 반영 방식 (rebuildActualData 기준)
 const CAT_RULE = {
-  income:'입금액 → 수입 (적요에 "보증금" 포함 시 보증금으로 분리)',
+  tuitionin:'입금액 → 학비 수입',
+  income:'입금액 → 기타 수입 (적요에 "보증금" 포함 시 보증금으로 분리)',
   salary:'출금액 → 급여', dorm:'출금액 → 기숙사비', transport:'출금액 → 교통비(버스)',
   tax:'출금액 → 세금·보험', teacher:'출금액 → 강사료', office:'출금액 → 임대료',
   meals:'출금액 → 급식·기타', tuition:'출금액 → 학비(학교)', misc:'출금액 → 기타지출',
@@ -1629,7 +1633,7 @@ function summarizeTx(txList, balByMonth, balInfo) {
   txList.forEach(function(t){
     const mm=months[t.month]||(months[t.month]={inc:0,out:0}); mm.inc+=t.inc; mm.out+=t.out;
     const cc=cats[t.cat]||(cats[t.cat]={n:0,inc:0,out:0}); cc.n++; cc.inc+=t.inc; cc.out+=t.out;
-    if(t.cat==='income'){ if(t.out>0){ignoredOut+=t.out;nIgnored++;} } else if(t.inc>0 && t.cat!=='advance'){ ignoredIn+=t.inc;nIgnored++; }
+    if(t.cat==='income'||t.cat==='tuitionin'){ if(t.out>0){ignoredOut+=t.out;nIgnored++;} } else if(t.inc>0 && t.cat!=='advance'){ ignoredIn+=t.inc;nIgnored++; }
   });
   return {months:months, cats:cats, ignoredIn:ignoredIn, ignoredOut:ignoredOut, nIgnored:nIgnored};
 }
