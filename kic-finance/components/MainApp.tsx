@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v6-upload-flow
+// build: 20261209-v7-dashboard-plan
 import { useEffect, useRef, useState } from 'react'
 import { Profile } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -181,7 +181,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
 .bal-table tr:last-child td { border-bottom: none; }
 .bal-table tr:hover { background: rgba(255,255,255,.025); }
 
-.plan-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.plan-table { width: auto; border-collapse: collapse; font-size: 11px; }
 .plan-table th { background: #252840; color: #94a3b8; padding: 5px 7px; text-align: center; font-size: 10px; border-bottom: 1px solid #3d4166; white-space: nowrap; }
 .plan-table td { padding: 5px 7px; text-align: right; border-bottom: 1px solid #1e2135; white-space: nowrap; font-size: 11px; }
 .plan-table td:first-child { text-align: center; color: #94a3b8; }
@@ -246,17 +246,8 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
       </div>
       <div id="db-bep" style="overflow-x:auto"></div>
     </div>
-    <div class="grid-2">
-      <div class="card"><div class="card-title">⚠️ 특이사항</div><div id="db-alerts"></div></div>
-      <div class="card"><div class="card-title">💰 보증금 현황</div><div id="db-chart" style="overflow-x:auto"></div></div>
-    </div>
-  </div>
-</div>
-
-<!-- 메인 -->
-<div id="tab-main" class="panel">
-  <div class="main-layout">
-    <div class="left-panel">
+    <div class="grid-2" style="align-items:start">
+      <div class="card">
       <div>
         <div style="font-size:12px;font-weight:700;color:#e2e8f0;margin-bottom:8px">👥 학년별 인원 설정 <span id="year-badge" style="display:none;font-size:10px;color:#fbbf24;background:#451a03;border-radius:4px;padding:2px 6px;margin-left:4px"></span></div>
         <table class="grade-table">
@@ -277,6 +268,61 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
           </tbody>
         </table>
       </div>
+      </div>
+      <div class="card">
+      <div class="event-panel" style="background:none;border:none;padding:0">
+        <div class="event-panel-title">
+          <span>📌 변동 사항</span>
+          <span id="event-count-badge" style="font-size:10px;color:#64748b"></span>
+        </div>
+        <div class="event-form">
+          <div class="event-form-row">
+            <select id="ev-year" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 8px;font-size:11px"></select>
+            <select id="ev-month" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 8px;font-size:11px">
+              <option value="1">1월</option><option value="2">2월</option><option value="3">3월</option>
+              <option value="4">4월</option><option value="5">5월</option><option value="6">6월</option>
+              <option value="7">7월</option><option value="8">8월</option><option value="9">9월</option>
+              <option value="10">10월</option><option value="11">11월</option><option value="12">12월</option>
+            </select>
+          </div>
+          <select id="ev-type" onchange="toggleEventFields()" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 8px;font-size:11px">
+            <option value="income">💰 일시 수입 (가수금 등)</option>
+            <option value="expense">💸 일시 지출</option>
+            <option value="rent_end">🏠 임대 종료 (월세 중단+보증금 회수)</option>
+            <option value="rent_start">🏢 임대 시작 (신규 월세+보증금 지급)</option>
+          </select>
+          <input id="ev-desc" placeholder="설명 (예: 가수금 입금)" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 8px;font-size:11px">
+          <div id="ev-amount-row" class="event-form-row">
+            <input id="ev-amount" type="text" inputmode="numeric" placeholder="금액(원)" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 8px;font-size:11px"
+              oninput="this.value=this.value.replace(/[^0-9]/g,'').replace(/\\B(?=(\\d{3})+(?!\\d))/g,',')">
+            <div id="ev-extra-row"></div>
+          </div>
+          <div id="ev-rent-row" style="display:none;gap:5px;flex-direction:column">
+            <input id="ev-rent-name" placeholder="물건명" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 8px;font-size:11px">
+            <div class="event-form-row">
+              <input id="ev-deposit" type="text" inputmode="numeric" placeholder="보증금(원)" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 8px;font-size:11px"
+                oninput="this.value=this.value.replace(/[^0-9]/g,'').replace(/\\B(?=(\\d{3})+(?!\\d))/g,',')">
+              <input id="ev-monthly" type="text" inputmode="numeric" placeholder="월세(원)" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 8px;font-size:11px"
+                oninput="this.value=this.value.replace(/[^0-9]/g,'').replace(/\\B(?=(\\d{3})+(?!\\d))/g,',')">
+            </div>
+          </div>
+          <button class="btn-add-event" onclick="addEvent()">+ 이벤트 추가</button>
+        </div>
+        <div id="event-list" class="event-list"></div>
+      </div>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card"><div class="card-title">⚠️ 특이사항</div><div id="db-alerts"></div></div>
+      <div class="card"><div class="card-title">💰 보증금 현황</div><div id="db-chart" style="overflow-x:auto"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- 메인 -->
+<div id="tab-main" class="panel">
+  <div class="main-layout">
+    <div class="left-panel">
 
       <div style="display:flex;gap:8px;margin-top:4px">
         <button class="btn-promote" style="background:linear-gradient(135deg,#374151,#4b5563)" onclick="changeYear(-1)">◀ 작년</button>
@@ -302,46 +348,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
         <div id="actual-summary-text" style="font-size:11px;color:#94a3b8;line-height:1.8"></div>
       </div>
 
-      <div class="event-panel">
-        <div class="event-panel-title">
-          <span>📌 변동 사항</span>
-          <span id="event-count-badge" style="font-size:10px;color:#64748b"></span>
-        </div>
-        <div class="event-form">
-          <div class="event-form-row">
-            <select id="ev-year" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 8px;font-size:11px"></select>
-            <select id="ev-month" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 8px;font-size:11px">
-              <option value="1">1월</option><option value="2">2월</option><option value="3">3월</option>
-              <option value="4">4월</option><option value="5">5월</option><option value="6">6월</option>
-              <option value="7">7월</option><option value="8">8월</option><option value="9">9월</option>
-              <option value="10">10월</option><option value="11">11월</option><option value="12">12월</option>
-            </select>
-          </div>
-          <select id="ev-type" onchange="toggleEventFields()" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 8px;font-size:11px">
-            <option value="income">💰 일시 수입 (가수금 등)</option>
-            <option value="expense">💸 일시 지출</option>
-            <option value="rent_end">🏠 임대 종료 (월세 중단+보증금 회수)</option>
-            <option value="rent_start">🏢 임대 시작 (신규 월세+보증금 지급)</option>
-          </select>
-          <input id="ev-desc" placeholder="설명 (예: 가수금 입금)" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 8px;font-size:11px">
-          <div id="ev-amount-row" class="event-form-row">
-            <input id="ev-amount" type="text" inputmode="numeric" placeholder="금액(만원)" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 8px;font-size:11px"
-              oninput="this.value=this.value.replace(/[^0-9]/g,'').replace(/\\B(?=(\\d{3})+(?!\\d))/g,',')">
-            <div id="ev-extra-row"></div>
-          </div>
-          <div id="ev-rent-row" style="display:none;gap:5px;flex-direction:column">
-            <input id="ev-rent-name" placeholder="물건명" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 8px;font-size:11px">
-            <div class="event-form-row">
-              <input id="ev-deposit" type="text" inputmode="numeric" placeholder="보증금(만원)" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 8px;font-size:11px"
-                oninput="this.value=this.value.replace(/[^0-9]/g,'').replace(/\\B(?=(\\d{3})+(?!\\d))/g,',')">
-              <input id="ev-monthly" type="text" inputmode="numeric" placeholder="월세(만원)" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 8px;font-size:11px"
-                oninput="this.value=this.value.replace(/[^0-9]/g,'').replace(/\\B(?=(\\d{3})+(?!\\d))/g,',')">
-            </div>
-          </div>
-          <button class="btn-add-event" onclick="addEvent()">+ 이벤트 추가</button>
-        </div>
-        <div id="event-list" class="event-list"></div>
-      </div>
+
     </div>
 
     <div class="right-panel">
@@ -750,8 +757,8 @@ function renderEventList() {
     const typeMap = { income:'badge-income', expense:'badge-expense', rent_end:'badge-property', rent_start:'badge-property' };
     const labelMap = { income:'일시수입', expense:'일시지출', rent_end:'임대종료', rent_start:'임대시작' };
     let subText = '';
-    if (ev.type === 'income' || ev.type === 'expense') subText = \`\${(ev.effects.amount||0).toLocaleString()}만원\`;
-    else subText = \`보증금\${(ev.effects.deposit||0).toLocaleString()} / 월세\${(ev.effects.monthly||0).toLocaleString()}만\`;
+    if (ev.type === 'income' || ev.type === 'expense') subText = \`\${(ev.effects.amount||0).toLocaleString()}원\`;
+    else subText = \`보증금 \${(ev.effects.deposit||0).toLocaleString()}원 / 월세 \${(ev.effects.monthly||0).toLocaleString()}원\`;
     return \`<div class="event-item">
       <div class="event-item-info">
         <div class="event-item-title">\${ev.year}년 \${ev.month}월 &nbsp;<span class="event-item-badge \${typeMap[ev.type]}">\${labelMap[ev.type]}</span></div>
@@ -1112,24 +1119,35 @@ function renderDashboard(r) {
       .filter(e => e.year===S.viewYear && e.month===m && e.type===type && e.category===cat)
       .reduce((s,e)=>s+(e.amount||0),0);
 
-    const incCats = [
-      ['학비', (row.ann||0) + (row.dep||0) + extraByCat('income','학비')],
-      ['단기프로그램', extraByCat('income','단기프로그램')],
-      ['기타 수입', (row.other||0) + (row.eventInc||0) + extraByCat('income','기타 수입')],
-      ['가수금 입금', (row.short||0) + extraByCat('income','가수금 입금')]
-    ];
-    const incText = incCats.filter(([,v])=>v>0).map(([k,v])=>\`<span style="color:#34d399">\${k}</span> \${fmt(v)}\`).join('<br>') || '-';
-
-    const fixedSum = (row.salary||0)+(row.dorm||0)+(row.office||0)+(row.tax||0)+(row.car||0)+(row.bus||0)+(row.teacher||0);
-    const tuitionSum = (row.tuition||0)+(row.dormfee||0)+(row.meals||0);
-    const miscSum = (row.misc||0)+(row.card||0)+(row.refund||0)+(row.eventExp||0);
-    const expCats = [
-      ['고정비', fixedSum + extraByCat('expense','고정비')],
-      ['학비', tuitionSum + extraByCat('expense','학비')],
-      ['기타', miscSum + extraByCat('expense','기타')],
-      ['가수금 출금', (row.advance||0) + extraByCat('expense','가수금 출금')]
-    ];
-    const expText = expCats.filter(([,v])=>v>0).map(([k,v])=>\`<span style="color:#f87171">\${k}</span> \${fmt(v)}\`).join('<br>') || '-';
+    // 변동사항(이벤트)은 개별 내역으로, 나머지 금액은 예상 수입/예상 지출로 합산
+    const vi = [], ve = [];
+    if (!row.isActual) {
+      S.events.forEach(ev => {
+        if (ev.year !== S.viewYear) return;
+        const e = ev.effects || {};
+        const nm = ev.description || e.name || '물건';
+        if (ev.month === m && !S.settledMonths[m]) {
+          if (ev.type === 'income' && e.amount) vi.push([ev.description || '일시 수입', e.amount]);
+          if (ev.type === 'expense' && e.amount) ve.push([ev.description || '일시 지출', e.amount]);
+          if (ev.type === 'rent_end' && e.deposit) vi.push([nm + ' 보증금 회수', e.deposit]);
+          if (ev.type === 'rent_start' && e.deposit) ve.push([nm + ' 보증금 지급', e.deposit]);
+        }
+        if (ev.month <= m && !S.settledMonths[ev.month]) {
+          if (ev.type === 'rent_end' && e.monthly) ve.push([ev.description || ((e.name || '물건') + ' 월세'), -e.monthly]);
+          if (ev.type === 'rent_start' && e.monthly) ve.push([ev.description || ((e.name || '물건') + ' 월세'), e.monthly]);
+        }
+      });
+    }
+    const sumV = a => a.reduce((s,x) => s + x[1], 0);
+    const vLine = (color, x) => \`<span style="color:\${color}">\${x[0]}</span> \${x[1]<0?'-':'+'}\${Math.abs(x[1]).toLocaleString()}\`;
+    const baseInc = row.totalInc - sumV(vi), baseExp = row.totalExp - sumV(ve);
+    const incLines = [], expLines = [];
+    if (baseInc !== 0) incLines.push(\`<span style="color:#34d399">예상 수입</span> \${baseInc.toLocaleString()}\`);
+    vi.forEach(x => incLines.push(vLine('#a78bfa', x)));
+    if (baseExp !== 0) expLines.push(\`<span style="color:#f87171">예상 지출</span> \${baseExp.toLocaleString()}\`);
+    ve.forEach(x => expLines.push(vLine('#fb923c', x)));
+    const incText = incLines.join('<br>') || '-';
+    const expText = expLines.join('<br>') || '-';
 
     const balCls = row.bal >= 0 ? 'color:#60a5fa' : 'color:#f87171';
 
@@ -1452,7 +1470,7 @@ function saveKeywords() {
     if (el) CATEGORIES[k].keywords = el.value;
   });
   if (S.transactions.length > 0) {
-    S.transactions.forEach(tx => { tx.cat = categorize(tx.desc); });
+    S.transactions.forEach(tx => { tx.cat = categorize(tx.desc, tx.detail); });
     rebuildActualData(); renderUncatPanel(); renderTxPreview(); render();
   }
   saveData();
@@ -1466,13 +1484,14 @@ function getKeywords(cat) {
     : kwText(CATEGORIES[cat].keywords).split(',').map(k=>k.trim().toLowerCase()).filter(Boolean);
 }
 
-function categorize(desc) {
+function categorize(desc, extra) {
   const d = (desc || '').toLowerCase();
   if (S.customCategoryMap[d]) return S.customCategoryMap[d];
+  const text = (d + ' ' + String(extra || '').toLowerCase());
   for (const [cat] of Object.entries(CATEGORIES)) {
     if (cat === 'misc') continue;
     const kws = getKeywords(cat);
-    if (kws.some(k => k && d.includes(k))) return cat;
+    if (kws.some(k => k && text.includes(k))) return cat;
   }
   return 'misc';
 }
@@ -1621,7 +1640,18 @@ function extractTx(rows) {
       else if(!rawCat) cat='misc';
       else if(CATEGORIES[rawCat]) cat=rawCat;
       else { cat='misc'; unknown[rawCat]=(unknown[rawCat]||0)+1; }
-    } else { cat=categorize(desc); }
+    } else {
+      const parts=[];
+      r.forEach(function(v,idx){
+        if(idx===colDate||idx===colOut||idx===colIn||idx===colAmt||idx===colBal||idx===colCat) return;
+        const t=String(v===null||v===undefined?'':v).trim();
+        if(t===''||/^[\\d,.\\-\\s]+$/.test(t)) return;
+        parts.push(t);
+      });
+      cat=categorize(desc, parts.join(' '));
+      // 키워드에 안 걸린 입금은 수입으로 (출금은 기타지출 유지)
+      if(cat==='misc' && inc>0 && out===0) cat='income';
+    }
     txList.push({ month:dt.m, desc, detail, out, inc, cat, rowIdx:i });
   }
 
