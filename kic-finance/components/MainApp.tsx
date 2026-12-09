@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v14-cashflow-rows
+// build: 20261209-v15-alerts-move
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -194,9 +194,11 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
 .plan-table th:first-child,.plan-table td:first-child{border-left:none}
 .plan-table th:nth-child(2),.plan-table td:nth-child(2),.plan-table th:nth-child(4),.plan-table td:nth-child(4),.plan-table th:nth-child(6),.plan-table td:nth-child(6){border-left:2px solid #475569}
 .dash-split{display:grid;grid-template-columns:max-content minmax(640px,720px);gap:14px;align-items:start;justify-content:start}
-.side-col{display:grid;grid-template-columns:repeat(2,minmax(300px,1fr));gap:14px;align-items:start}
+.side-col{display:grid;grid-template-columns:repeat(2,minmax(300px,1fr));grid-template-areas:"a b" "a c";gap:14px;align-items:start}
+.sa{grid-area:a}.sb{grid-area:b}.sc{grid-area:c}
+@media (min-width:1800px){.dash-split{grid-template-columns:max-content minmax(960px,1080px)}.side-col{grid-template-columns:repeat(3,minmax(290px,1fr));grid-template-areas:"a b c"}}
 .side-col>.span2{grid-column:1/-1}
-@media (max-width:1450px){.dash-split{grid-template-columns:max-content minmax(300px,340px)}.side-col{grid-template-columns:1fr}.side-col>.span2{grid-column:auto}}
+@media (max-width:1450px){.dash-split{grid-template-columns:max-content minmax(300px,340px)}.side-col{grid-template-columns:1fr;grid-template-areas:"a" "b" "c"}.side-col>.span2{grid-column:auto}}
 .plan-addbox{width:0;min-width:100%;box-sizing:border-box}
 @media (max-width:1100px){.dash-split{grid-template-columns:1fr}}
 .plan-table tr:hover { background: rgba(255,255,255,.025); }
@@ -249,7 +251,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
       <div id="db-bep" style="overflow-x:auto"></div>
     </div>
     <div class="side-col">
-      <div style="display:flex;flex-direction:column;gap:14px">
+      <div class="sa" style="display:flex;flex-direction:column;gap:14px">
       <div class="card">
       <div>
         <div style="font-size:12px;font-weight:700;color:#e2e8f0;margin-bottom:8px">👥 학년별 인원 설정 <span id="year-badge" style="display:none;font-size:10px;color:#fbbf24;background:#451a03;border-radius:4px;padding:2px 6px;margin-left:4px"></span></div>
@@ -285,7 +287,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
       </div>
       <div class="card"><div class="card-title">💰 보증금 현황</div><div id="db-chart" style="overflow-x:auto"></div></div>
       </div>
-      <div class="card">
+      <div class="card sb">
         <div style="font-size:12px;font-weight:700;color:#e2e8f0;margin-bottom:8px">➕ 추가 입력 (수입/지출)</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
           <label style="font-size:10px;color:#94a3b8">시작월<select id="ex-month" onchange="syncExEnd()" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px;width:100%;margin-top:2px"><option value="1">1월</option><option value="2">2월</option><option value="3">3월</option><option value="4">4월</option><option value="5">5월</option><option value="6">6월</option><option value="7">7월</option><option value="8">8월</option><option value="9">9월</option><option value="10">10월</option><option value="11">11월</option><option value="12">12월</option></select></label>
@@ -303,10 +305,8 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
         <button onclick="addExtra()" style="margin-top:6px;width:100%;background:#3b82f6;color:white;border:none;border-radius:5px;padding:7px;font-size:12px;cursor:pointer;font-weight:600">+ 추가</button>
         <div id="extra-list" style="margin-top:8px"></div>
       </div>
+      <div class="card sc"><div class="card-title">⚠️ 특이사항</div><div id="db-alerts"></div></div>
     </div>
-    </div>
-    <div class="grid-2">
-      <div class="card"><div class="card-title">⚠️ 특이사항</div><div id="db-alerts"></div></div>
     </div>
   </div>
 </div>
