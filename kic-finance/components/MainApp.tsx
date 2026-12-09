@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v44-teacher-name
+// build: 20261209-v45-sprule
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -1478,11 +1478,12 @@ function extractTx(rows) {
     txList.push({ month:dt.m, desc, detail, key, lk, emp, sp, person, dayKey, spAuto, note, ask, sug, blank, mism, origCat, day:_day, out, inc, cat, rowIdx:i, extra: extraTxt });
   }
 
-  // 대표자(김시형·이지희) 지급: 학습된 급여일에 그 사람 지급이 1건이면 급여, 급여일이 아니거나 2건 이상이면 빈칸(확인 요청, 의견: 가수금)
+  // 대표자(김시형·이지희) 지급: 월급날(학습된 급여일)에 그 사람 지급이 1건이면 급여, 2건 이상이면 빈칸(확인 요청), 월급날이 아니면 가수금
   { const cnt={}; txList.forEach(function(t){ if(t.sp&&t.out>0){ const k=t.person+'|'+t.month+'|'+t.dayKey; cnt[k]=(cnt[k]||0)+1; } });
     txList.forEach(function(t){ if(!t.spAuto) return;
-      const pass=salaryDays(t.person).indexOf(t.dayKey)>=0 && cnt[t.person+'|'+t.month+'|'+t.dayKey]===1;
-      if(t.ask){ t.sug=pass?'salary':'advance'; } else { t.cat=pass?'salary':'advance'; t.blank=!pass; } }); }
+      const n=salaryDays(t.person).indexOf(t.dayKey)>=0?cnt[t.person+'|'+t.month+'|'+t.dayKey]:0;
+      if(n>=2){ t.cat='advance'; t.blank=true; if(t.ask) t.sug='advance'; return; }
+      t.cat=n===1?'salary':'advance'; t.blank=false; t.ask=false; }); }
   // 월말 결산 잔고 = 그 달 마지막 거래일의 마지막 거래 후 잔액
   // (파일이 최신순이면 같은 날 안에서는 맨 위 행이 마지막 거래)
   const asc=(firstTs===null||lastTs===null)?true:firstTs<=lastTs;
