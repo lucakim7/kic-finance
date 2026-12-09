@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v5-verbatim-artifact
+// build: 20261209-v6-upload-flow
 import { useEffect, useRef, useState } from 'react'
 import { Profile } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -1458,10 +1458,12 @@ function saveKeywords() {
   saveData();
 }
 
+function kwText(v) { return Array.isArray(v) ? v.join(',') : (typeof v === 'string' ? v : (v == null ? '' : String(v))); }
+
 function getKeywords(cat) {
   const el = document.getElementById('kw-' + cat);
   return el ? el.value.split(',').map(k=>k.trim().toLowerCase()).filter(Boolean)
-    : CATEGORIES[cat].keywords.split(',').map(k=>k.trim().toLowerCase()).filter(Boolean);
+    : kwText(CATEGORIES[cat].keywords).split(',').map(k=>k.trim().toLowerCase()).filter(Boolean);
 }
 
 function categorize(desc) {
@@ -1547,81 +1549,28 @@ function loadFile(file) {
   reader.readAsArrayBuffer(file);
 }
 
-let _step1Rows=null, _step1HeaderIdx=-1, _step1ColCat=-1;
+let _step1Rows=null, _step1Res=null;
 
-function loadStep1(file) {
-  if(!file)return;
-  const st=document.getElementById('step1-status');
-  st.style.color='#64748b'; st.textContent='읽는 중...';
-  const reader=new FileReader();
-  reader.onload=function(e){
-    try {
-      const wb=XLSX.read(e.target.result,{type:'array'});
-      const ws=wb.Sheets[wb.SheetNames[0]];
-      const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
-      _step1Rows=rows;
-      parseTransactions(rows);
-      st.style.color='#34d399';
-      st.textContent='✅ '+S.transactions.length+'건 읽음 — 분류 열 추가 완료. 다운로드 후 검토하세요.';
-      document.getElementById('step1-download').style.display='block';
-    } catch(err){ st.style.color='#f87171'; st.textContent='오류: '+err.message; }
-  };
-  reader.readAsArrayBuffer(file);
-}
-
-function downloadClassified() {
-  if(!_step1Rows||!S.transactions.length){ alert('먼저 1단계 파일을 업로드하세요.'); return; }
-  const catLabel={};
-  Object.entries(CATEGORIES).forEach(([k,v])=>catLabel[k]=v.label);
-  // 헤더 행 찾기
-  let hi=-1;
-  for(let i=0;i<Math.min(10,_step1Rows.length);i++){
-    const r=_step1Rows[i].map(c=>String(c||'').toLowerCase());
-    if(r.some(c=>c.includes('거래일시')||c.includes('날짜')||c.includes('일자'))){ hi=i; break; }
+// 날짜/시간 해석 → {m:월, ts:시각(ms)} (엑셀 일련번호, 2026.07.31 14:22:10, 2026-07-31 등)
+function _parseDateTime(raw){
+  if(raw===null||raw===undefined||raw==='') return null;
+  const s=String(raw).trim();
+  if(s==='') return null;
+  // 엑셀 일련번호 (숫자 또는 숫자 문자열, 시간은 소수부)
+  if(typeof raw==='number' || /^\\d+(\\.\\d+)?$/.test(s)){
+    const d=new Date(Math.round((Number(raw)-25569)*86400*1000));
+    if(isNaN(d.getTime())) return null;
+    return {m:d.getUTCMonth()+1, ts:d.getTime()};
   }
-  const out=[];
-  for(let i=0;i<=hi;i++) out.push([..._step1Rows[i]]);
-  if(hi>=0) out[hi].push('카테고리');
-  // 각 데이터 행에 분류 추가 (parseTransactions와 같은 순서)
-  let txIdx=0;
-  for(let i=hi+1;i<_step1Rows.length;i++){
-    const row=[..._step1Rows[i]];
-    if(txIdx<S.transactions.length){
-      const tx=S.transactions[txIdx];
-      row.push(catLabel[tx.cat]||tx.cat);
-      txIdx++;
-    } else { row.push(''); }
-    out.push(row);
-  }
-  const ws=XLSX.utils.aoa_to_sheet(out);
-  const wb=XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb,ws,'거래내역');
-  XLSX.writeFile(wb,'분류_거래내역.xlsx');
+  const mt=s.match(/(\\d{4})[.\\-\\/](\\d{1,2})[.\\-\\/](\\d{1,2})(?:\\D+(\\d{1,2}):(\\d{2})(?::(\\d{2}))?)?/);
+  if(mt) return {m:+mt[2], ts:Date.UTC(+mt[1],+mt[2]-1,+mt[3],+(mt[4]||0),+(mt[5]||0),+(mt[6]||0))};
+  const ym=s.match(/(\\d{4})[.\\-\\/](\\d{1,2})/);
+  if(ym) return {m:+ym[2], ts:Date.UTC(+ym[1],+ym[2]-1,1)};
+  return null;
 }
 
-function loadStep2(file) {
-  if(!file)return;
-  const st=document.getElementById('step2-status');
-  st.style.color='#64748b'; st.textContent='읽는 중...';
-  const reader=new FileReader();
-  reader.onload=function(e){
-    try {
-      const wb=XLSX.read(e.target.result,{type:'array'});
-      const ws=wb.Sheets[wb.SheetNames[0]];
-      const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
-      parseTransactions(rows);
-      rebuildActualData(); render();
-      const months=Object.keys(S.actualData).filter(m=>S.actualData[m]).length;
-      st.style.color='#34d399';
-      st.textContent='✅ '+S.transactions.length+'건 집계 완료 — '+months+'개월 반영됨';
-      // step2 카드 테두리 강조
-      document.getElementById('step2-card').style.borderColor='#a78bfa';
-    } catch(err){ st.style.color='#f87171'; st.textContent='오류: '+err.message; }
-  };
-  reader.readAsArrayBuffer(file);
-}
-
-function parseTransactions(rows) {
+// 파일 읽기(반영하지 않음): 거래 목록 + 월말 결산 잔고 계산
+function extractTx(rows) {
   let headerIdx=-1, colDate=-1, colDesc=-1, colDetail=-1, colOut=-1, colIn=-1, colAmt=-1, colBal=-1, colCat=-1;
   for(let i=0;i<Math.min(10,rows.length);i++){
     const r=rows[i].map(c=>String(c||'').toLowerCase());
@@ -1642,50 +1591,57 @@ function parseTransactions(rows) {
   }
   if(headerIdx<0){ headerIdx=-1; colDate=0; colDesc=1; colOut=2; colIn=3; colAmt=2; }
 
-  const txList=[];
+  const txList=[], balCand=[], unknown={};
+  let firstTs=null, lastTs=null;
   for(let i=headerIdx+1;i<rows.length;i++){
     const r=rows[i];
     if(!r||r.length<2)continue;
-    const rawDate=r[colDate];
-    if(!rawDate)continue;
-    let month=null;
-    const ds=String(rawDate).replace(/\\./g,'-').trim();
-    const dm=ds.match(/(\\d{4})[.\\-\\/](\\d{1,2})/);
-    if(dm) month=parseInt(dm[2]);
-    else { if(!isNaN(rawDate)){ const d=new Date(Math.round((rawDate-25569)*86400*1000)); month=d.getMonth()+1; } }
-    if(!month||month<1||month>12)continue;
+    const dt=_parseDateTime(r[colDate]);
+    if(!dt||dt.m<1||dt.m>12)continue;
+    if(firstTs===null)firstTs=dt.ts;
+    lastTs=dt.ts;
+    // 거래후 잔액 후보 (월말 결산 잔고 계산용)
+    if(colBal>=0){
+      const rb=r[colBal];
+      const bv=parseFloat(String(rb===null||rb===undefined?'':rb).replace(/[,\\s]/g,''));
+      if(!isNaN(bv)) balCand.push({m:dt.m, ts:dt.ts, i:i, bv:bv});
+    }
     const desc=String(r[colDesc]||'');
     const detail=colDetail>=0?String(r[colDetail]||''):'';
     let out=0,inc=0;
     if(colOut>=0&&colIn>=0){ out=parseNum(r[colOut]); inc=parseNum(r[colIn]); }
     else { const amt=parseNum(r[colAmt>=0?colAmt:2]); if(amt>0)inc=amt; else out=-amt; }
     if(out===0&&inc===0)continue;
-    // 카테고리 열이 있으면 그 값 우선 사용
+    // 카테고리 열이 있으면 그 값 우선 사용 (이름 또는 코드), 모르는 이름은 기타지출 + 경고
     let cat;
     if(colCat>=0){
       const rawCat=String(r[colCat]||'').trim();
-      cat=Object.entries(CATEGORIES).find(([,v])=>v.label===rawCat)?.[0]||(rawCat?rawCat:'misc');
+      const byLabel=Object.entries(CATEGORIES).find(([,v])=>v.label===rawCat);
+      if(byLabel) cat=byLabel[0];
+      else if(!rawCat) cat='misc';
+      else if(CATEGORIES[rawCat]) cat=rawCat;
+      else { cat='misc'; unknown[rawCat]=(unknown[rawCat]||0)+1; }
     } else { cat=categorize(desc); }
-    txList.push({ month, desc, detail, out, inc, cat });
+    txList.push({ month:dt.m, desc, detail, out, inc, cat, rowIdx:i });
   }
 
-  if(colBal>=0){
-    const balByMonth={};
-    for(let i=headerIdx+1;i<rows.length;i++){
-      const r2=rows[i]; if(!r2||r2.length<2)continue;
-      const rawDate2=r2[colDate]; if(!rawDate2)continue;
-      let m2=null;
-      const ds2=String(rawDate2).replace(/\\./g,'-').trim();
-      const dm2=ds2.match(/(\\d{4})[.\\-\\/](\\d{1,2})/);
-      if(dm2) m2=parseInt(dm2[2]);
-      else if(!isNaN(rawDate2)){ const d2=new Date(Math.round((rawDate2-25569)*86400*1000)); m2=d2.getMonth()+1; }
-      if(!m2||m2<1||m2>12)continue;
-      const bv=parseFloat(String(r2[colBal]||'').replace(/[,\\s]/g,''));
-      if(!isNaN(bv)&&bv>0) balByMonth[m2]=bv;
-    }
-    Object.assign(S.monthEndBalances, balByMonth);
-  }
-  S.transactions = txList;
+  // 월말 결산 잔고 = 그 달 마지막 거래일의 마지막 거래 후 잔액
+  // (파일이 최신순이면 같은 날 안에서는 맨 위 행이 마지막 거래)
+  const asc=(firstTs===null||lastTs===null)?true:firstTs<=lastTs;
+  const best={};
+  balCand.forEach(function(c){
+    const b=best[c.m];
+    if(!b||c.ts>b.ts||(c.ts===b.ts&&(asc?c.i>b.i:c.i<b.i))) best[c.m]=c;
+  });
+  const balByMonth={}, balInfo={};
+  Object.keys(best).forEach(function(m){ balByMonth[m]=best[m].bv; balInfo[m]={ts:best[m].ts,row:best[m].i+1}; });
+  return {txList:txList, headerIdx:headerIdx, colBal:colBal, colCat:colCat, balByMonth:balByMonth, balInfo:balInfo, unknown:unknown};
+}
+
+// 읽은 결과를 화면/데이터에 반영
+function applyParsed(res) {
+  S.transactions = res.txList.map(function(t){ return {month:t.month, desc:t.desc, detail:t.detail, out:t.out, inc:t.inc, cat:t.cat}; });
+  Object.assign(S.monthEndBalances, res.balByMonth);
   rebuildActualData(); renderUncatPanel();
   const detMonths=Object.keys(S.monthEndBalances).map(Number).filter(m=>m>0);
   const statusEl=document.getElementById('upload-status');
@@ -1700,6 +1656,130 @@ function parseTransactions(rows) {
     }
   }
   render();
+}
+
+function parseTransactions(rows) { applyParsed(extractTx(rows)); }
+
+function _fmtDate(ts){ const d=new Date(ts); return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0'); }
+
+// 분류별 반영 방식 (rebuildActualData 기준)
+const CAT_RULE = {
+  income:'입금액 → 수입 (적요에 "보증금" 포함 시 보증금으로 분리)',
+  salary:'출금액 → 급여', dorm:'출금액 → 기숙사비', transport:'출금액 → 교통비(버스)',
+  tax:'출금액 → 세금·보험', teacher:'출금액 → 강사료', office:'출금액 → 임대료',
+  meals:'출금액 → 급식·기타', tuition:'출금액 → 학비(학교)', misc:'출금액 → 기타지출'
+};
+
+// 처리 내용 요약 (월별 / 분류별 / 미반영)
+function summarizeTx(txList, balByMonth, balInfo) {
+  const months={}, cats={}; let ignoredIn=0, ignoredOut=0, nIgnored=0;
+  txList.forEach(function(t){
+    const mm=months[t.month]||(months[t.month]={inc:0,out:0}); mm.inc+=t.inc; mm.out+=t.out;
+    const cc=cats[t.cat]||(cats[t.cat]={n:0,inc:0,out:0}); cc.n++; cc.inc+=t.inc; cc.out+=t.out;
+    if(t.cat==='income'){ if(t.out>0){ignoredOut+=t.out;nIgnored++;} } else if(t.inc>0){ ignoredIn+=t.inc;nIgnored++; }
+  });
+  return {months:months, cats:cats, ignoredIn:ignoredIn, ignoredOut:ignoredOut, nIgnored:nIgnored};
+}
+
+function loadStep1(file) {
+  if(!file)return;
+  const st=document.getElementById('step1-status');
+  st.style.color='#64748b'; st.textContent='읽는 중...';
+  const reader=new FileReader();
+  reader.onload=function(e){
+    try {
+      const wb=XLSX.read(e.target.result,{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+      const res=extractTx(rows);
+      if(!res.txList.length) throw new Error('읽을 수 있는 거래 행이 없습니다. 날짜·금액 열을 확인하세요.');
+      _step1Rows=rows; _step1Res=res;
+      const bm=Object.keys(res.balByMonth).length;
+      st.style.color='#34d399';
+      st.textContent='✅ '+res.txList.length+'건 분류 완료'+(bm?' · 월말 결산 잔고 '+bm+'개월 감지':' · ⚠️ 거래후잔액 열 미감지')+' — 엑셀을 다운로드해 검토한 뒤 2단계에 올려주세요. (아직 반영되지 않았습니다)';
+      document.getElementById('step1-download').style.display='block';
+    } catch(err){ st.style.color='#f87171'; st.textContent='오류: '+err.message; }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function downloadClassified() {
+  if(!_step1Rows||!_step1Res||!_step1Res.txList.length){ alert('먼저 1단계 파일을 업로드하세요.'); return; }
+  const res=_step1Res;
+  const catLabel={};
+  Object.entries(CATEGORIES).forEach(([k,v])=>catLabel[k]=v.label);
+  const hi=res.headerIdx;
+  const byRow={}; res.txList.forEach(function(t){ byRow[t.rowIdx]=t; });
+  const width=_step1Rows.reduce((w,r)=>Math.max(w,r.length),0);
+  const pad=function(r){ const a=[...r]; while(a.length<width)a.push(''); return a; };
+  const out=[];
+  for(let i=0;i<=hi;i++) out.push(pad(_step1Rows[i]));
+  if(hi>=0) out[hi].push('카테고리');
+  for(let i=hi+1;i<_step1Rows.length;i++){
+    const row=pad(_step1Rows[i]);
+    const t=byRow[i];
+    row.push(t?(catLabel[t.cat]||t.cat):'');
+    out.push(row);
+  }
+  const sm=summarizeTx(res.txList,res.balByMonth,res.balInfo);
+  const monthRows=[['월','입금 합계','출금 합계','월말 결산 잔고','잔고 기준 일자','원본 행 번호']];
+  Object.keys(sm.months).map(Number).sort((a,b)=>a-b).forEach(function(m){
+    const b=res.balByMonth[m], bi=res.balInfo[m];
+    monthRows.push([m+'월', sm.months[m].inc, sm.months[m].out, b===undefined?'':b, bi?_fmtDate(bi.ts):'', bi?bi.row:'']);
+  });
+  const catRows=[['카테고리','건수','입금 합계','출금 합계','반영 방식']];
+  Object.keys(sm.cats).forEach(function(k){
+    catRows.push([catLabel[k]||k, sm.cats[k].n, sm.cats[k].inc, sm.cats[k].out, CAT_RULE[k]||'']);
+  });
+  catRows.push(['(미반영)', sm.nIgnored, sm.ignoredIn, sm.ignoredOut, '수입 외 분류의 입금 / 수입 분류의 출금은 집계에 반영되지 않음']);
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(out),'거래내역');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(monthRows),'월별 요약');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(catRows),'분류별 요약');
+  XLSX.writeFile(wb,'분류_거래내역.xlsx');
+}
+
+function loadStep2(file) {
+  if(!file)return;
+  const st=document.getElementById('step2-status');
+  st.style.color='#64748b'; st.textContent='읽는 중...';
+  const reader=new FileReader();
+  reader.onload=function(e){
+    try {
+      const wb=XLSX.read(e.target.result,{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+      const res=extractTx(rows);
+      if(!res.txList.length) throw new Error('읽을 수 있는 거래 행이 없습니다. 날짜·금액 열을 확인하세요.');
+      applyParsed(res);
+      const months=Object.keys(S.actualData).filter(m=>S.actualData[m]).length;
+      const unk=Object.keys(res.unknown);
+      st.style.color=unk.length?'#f59e0b':'#34d399';
+      st.textContent='✅ '+S.transactions.length+'건 집계 완료 — '+months+'개월 반영됨'+(unk.length?' · ⚠️ 알 수 없는 카테고리('+unk.join(', ')+')는 기타지출로 처리':'');
+      // 처리 내용 정리
+      const sm=summarizeTx(res.txList,res.balByMonth,res.balInfo);
+      const lab=function(k){ return (CATEGORIES[k]&&CATEGORIES[k].label)||k; };
+      const L=['■ 처리 내용 ('+S.transactions.length+'건)'];
+      L.push('· 분류별');
+      Object.keys(sm.cats).forEach(function(k){ L.push('   '+lab(k)+' '+sm.cats[k].n+'건 / 입금 '+sm.cats[k].inc.toLocaleString()+' / 출금 '+sm.cats[k].out.toLocaleString()); });
+      L.push('· 월별 (월말 결산 잔고 = 그 달 마지막 거래일의 마지막 잔고)');
+      Object.keys(sm.months).map(Number).sort((a,b)=>a-b).forEach(function(m){
+        const b=res.balByMonth[m], bi=res.balInfo[m];
+        L.push('   '+m+'월 입금 '+sm.months[m].inc.toLocaleString()+' / 출금 '+sm.months[m].out.toLocaleString()+' / 월말 잔고 '+(b===undefined?'-':b.toLocaleString()+' ('+_fmtDate(bi.ts)+')'));
+      });
+      if(sm.nIgnored) L.push('· 미반영 '+sm.nIgnored+'건 (수입 외 분류의 입금 '+sm.ignoredIn.toLocaleString()+' / 수입 분류의 출금 '+sm.ignoredOut.toLocaleString()+')');
+      let box=document.getElementById('step2-summary');
+      if(!box){
+        box=document.createElement('div'); box.id='step2-summary';
+        box.style.cssText='margin-top:8px;font-size:11px;color:#94a3b8;padding:8px;background:#0f1117;border-radius:5px;white-space:pre-wrap;line-height:1.6;max-height:260px;overflow:auto';
+        st.parentNode.insertBefore(box, st.nextSibling);
+      }
+      box.textContent=L.join('\\n');
+      // step2 카드 테두리 강조
+      document.getElementById('step2-card').style.borderColor='#a78bfa';
+    } catch(err){ st.style.color='#f87171'; st.textContent='오류: '+err.message; }
+  };
+  reader.readAsArrayBuffer(file);
 }
 
 function parseNum(v){
@@ -2023,7 +2103,7 @@ function loadData() {
     if (d.events) S.events = d.events;
     if (d.salesTarget != null) S.salesTarget = d.salesTarget;
     if (d.customCategoryMap) S.customCategoryMap = d.customCategoryMap;
-    if (d.categoryKeywords) Object.entries(d.categoryKeywords).forEach(([k,v])=>{ if(CATEGORIES[k]) CATEGORIES[k].keywords=v; });
+    if (d.categoryKeywords) Object.entries(d.categoryKeywords).forEach(([k,v])=>{ if(CATEGORIES[k]) CATEGORIES[k].keywords=kwText(v); });
     if (d.transactions) S.transactions = d.transactions;
     if (d.extraIncome) { S.extraIncome = d.extraIncome; Object.keys(S.extraIncome).forEach(m => ensureEIA(parseInt(m))); }
     if (d.extraExpense) S.extraExpense = d.extraExpense;
