@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v33-teacher-alias
+// build: 20261209-v34-dropdown
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -27,6 +27,7 @@ export default function MainApp({ profile, onLogout }: Props) {
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>루카 법인 재무관리 시스템</title>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"><\/script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"><\/script>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; background: #0f1117; color: #e2e8f0; min-height: 100vh; font-size: 13px; }
@@ -1569,6 +1570,20 @@ function downloadClassified() {
     catRows.push([catLabel[k]||k, sm.cats[k].n, sm.cats[k].inc, sm.cats[k].out, catRule(k)]);
   });
   catRows.push(['(미반영)', sm.nIgnored, sm.ignoredIn, sm.ignoredOut, '수입 외 분류의 입금 / 수입 분류의 출금은 집계에 반영되지 않음']);
+  if(window.ExcelJS){
+    // 카테고리 칸을 현금흐름 항목 드롭다운으로 제한 (목록에 없는 값은 입력 불가)
+    const ew=new ExcelJS.Workbook(), dirTxt={in:'수입',out:'지출',both:'수입·지출'};
+    const items=Object.values(CATEGORIES).map(v=>[v.label,dirTxt[v.dir]||'']);
+    const addSheet=function(name,rows,hr){ const w=ew.addWorksheet(name); rows.forEach(r=>w.addRow(r)); const h=w.getRow(hr); h.font={bold:true}; w.columns.forEach(c=>c.width=18); return w; };
+    const w1=addSheet('거래내역',out,hi+1);
+    const cc=width+1, ref="'항목 목록'!$A$2:$A$"+(items.length+1);
+    for(let r=hi+2;r<=out.length;r++) w1.getCell(r,cc).dataValidation={type:'list',allowBlank:true,formulae:[ref],showErrorMessage:true,errorStyle:'stop',errorTitle:'항목 오류',error:'현금흐름 항목만 입력할 수 있습니다. 칸의 ▼ 버튼으로 선택하세요. (항목 목록 시트 참고)'};
+    w1.getColumn(cc).width=22;
+    addSheet('월별 요약',monthRows,1); addSheet('분류별 요약',catRows,1);
+    addSheet('항목 목록',[['항목(카테고리)','구분']].concat(items),1).getColumn(1).width=26;
+    ew.xlsx.writeBuffer().then(function(buf){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([buf],{type:'application/octet-stream'})); a.download='분류_거래내역.xlsx'; document.body.appendChild(a); a.click(); a.remove(); });
+    return;
+  }
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(out),'거래내역');
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(monthRows),'월별 요약');
