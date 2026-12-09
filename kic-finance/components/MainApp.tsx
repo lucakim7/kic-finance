@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v47-blank2
+// build: 20261209-v48-yellow
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -1081,6 +1081,8 @@ function renderAnalysis(r) {
 function settleCheck(m) {
   const txs = S.transactions.filter(t => t.month === m);
   if (!txs.length) return { ok: false, reason: '내역 없음' };
+  const pend = txs.filter(t => t.pend).length;
+  if (pend) return { ok: false, reason: '확인필요 ' + pend + '건 남음' };
   const last = S.monthEndBalances[m];
   if (last === undefined || last === null) return { ok: false, reason: '내역 잔고 미감지' };
   let prev;
@@ -1483,8 +1485,8 @@ function extractTx(rows) {
   { const cnt={}; txList.forEach(function(t){ if(t.sp&&t.out>0){ const k=t.person+'|'+t.month+'|'+t.dayKey; cnt[k]=(cnt[k]||0)+1; } });
     txList.forEach(function(t){ if(!t.spAuto) return;
       const n=salaryDays(t.person).indexOf(t.dayKey)>=0?cnt[t.person+'|'+t.month+'|'+t.dayKey]:0;
-      if(n>=2){ t.cat='advance'; t.blank=true; if(t.ask) t.sug='advance'; return; } // 월급날 2건 이상: 빈칸으로 두고 확인 요청
-      t.cat=n===1?'salary':'advance'; t.blank=false; t.ask=false; }); }
+      if(n>=2){ t.cat='advance'; t.blank=true; t.hold=true; if(t.ask) t.sug='advance'; return; } // 월급날 2건 이상: 빈칸으로 두고 확인 요청
+      t.cat=n===1?'salary':'advance'; t.blank=false; t.hold=false; t.ask=false; }); }
   // 월말 결산 잔고 = 그 달 마지막 거래일의 마지막 거래 후 잔액
   // (파일이 최신순이면 같은 날 안에서는 맨 위 행이 마지막 거래)
   const asc=(firstTs===null||lastTs===null)?true:firstTs<=lastTs;
@@ -1500,7 +1502,7 @@ function extractTx(rows) {
 
 // 읽은 결과를 화면/데이터에 반영
 function applyParsed(res) {
-  S.transactions = res.txList.map(function(t){ return {month:t.month, desc:t.desc, detail:t.detail, key:t.key, lk:t.lk, out:t.out, inc:t.inc, cat:t.cat}; });
+  S.transactions = res.txList.map(function(t){ return {month:t.month, desc:t.desc, detail:t.detail, key:t.key, lk:t.lk, out:t.out, inc:t.inc, cat:t.cat, pend:!!(t.ask||t.mism||(res.colCat<0&&(t.blank||t.hold)))}; });
   Object.assign(S.monthEndBalances, res.balByMonth);
   rebuildActualData(); renderUncatPanel();
   const detMonths=Object.keys(S.monthEndBalances).map(Number).filter(m=>m>0);
@@ -1555,13 +1557,14 @@ function downloadClassified() {
   const byRow={}; res.txList.forEach(function(t){ byRow[t.rowIdx]=t; });
   const width=_step1Rows.reduce((w,r)=>Math.max(w,r.length),0);
   const pad=function(r){ const a=[...r]; while(a.length<width)a.push(''); return a; };
-  const out=[];
+  const out=[], yellow=[];
   for(let i=0;i<=hi;i++) out.push(pad(_step1Rows[i]));
   if(hi>=0) { out[hi].push('카테고리'); out[hi].push('검토'); }
   for(let i=hi+1;i<_step1Rows.length;i++){
     const row=pad(_step1Rows[i]);
     const t=byRow[i];
-    row.push(t&&!t.blank?(catLabel[t.cat]||t.cat):''); row.push(t?t.note:'');
+    row.push(t&&!t.hold?(catLabel[t.cat]||t.cat):''); row.push(t?t.note:'');
+    if(t&&(t.blank||t.hold)) yellow.push(out.length);
     out.push(row);
   }
   const sm=summarizeTx(res.txList,res.balByMonth,res.balInfo);
@@ -1584,6 +1587,7 @@ function downloadClassified() {
     const cc=width+1, ref="'항목 목록'!$A$2:$A$"+(items.length+1);
     for(let r=hi+2;r<=out.length;r++) w1.getCell(r,cc).dataValidation={type:'list',allowBlank:true,formulae:[ref],showErrorMessage:true,errorStyle:'stop',errorTitle:'항목 오류',error:'현금흐름 항목만 입력할 수 있습니다. 칸의 ▼ 버튼으로 선택하세요. (항목 목록 시트 참고)'};
     w1.getColumn(cc).width=22;
+    yellow.forEach(function(i){ w1.getCell(i+1,cc).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFFF00'}}; }); // 처음 보는 거래(제 판단)는 노란 음영
     addSheet('월별 요약',monthRows,1); addSheet('분류별 요약',catRows,1);
     addSheet('항목 목록',[['항목(카테고리)','구분']].concat(items),1).getColumn(1).width=26;
     ew.xlsx.writeBuffer().then(function(buf){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([buf],{type:'application/octet-stream'})); a.download='분류_거래내역.xlsx'; document.body.appendChild(a); a.click(); a.remove(); });
