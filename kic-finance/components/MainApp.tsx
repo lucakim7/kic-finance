@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v13-layout-salary
+// build: 20261209-v14-cashflow-rows
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -317,7 +317,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
     <div class="right-panel">
       <div class="cf-title">
         <span id="cf-year-label">📅 월별 현금흐름</span>
-        <span id="cf-legend" style="font-size:11px;color:#64748b">│ <span style="color:#34d399">●</span> 실적 <span style="color:#60a5fa">○</span> 예측 <span style="color:#60a5fa">🔒</span> 정산완료</span>
+        <span id="cf-legend" style="font-size:11px;color:#64748b">│ <span style="color:#60a5fa">🔒</span> 정산완료</span>
         <span id="cf-warning"></span>
       </div>
       <div class="table-wrap">
@@ -466,22 +466,30 @@ function getExpRowDefs() {
     S.customExpRows = [
       {id:'salary',  label:'급여'},
       {id:'tax',     label:'세금 및 보험료'},
-      {id:'promo',   label:'홍보 및 출장비'},
       {id:'teacher', label:'한국어 강사료'},
       {id:'office',  label:'사무실 임대료'},
       {id:'dorm',    label:'외부기숙사 임대료'},
       {id:'tuition', label:'학비(수업료,운영지원비)'},
       {id:'dormfee', label:'기숙사비'},
       {id:'meals',   label:'급식비'},
-      {id:'event',   label:'행사비 및 문화체험'},
       {id:'bus',     label:'통학 버스비'},
       {id:'card',    label:'법인카드'},
       {id:'car',     label:'법인차량'},
+      {id:'promo',   label:'홍보 및 행사비'},
       {id:'misc',    label:'기타 지출'},
       {id:'refund',  label:'학생 보증금 출금'},
-      {id:'advance', label:'가수금 지출'},
     ];
   }
+  (function(d) {
+    for (let i = d.length - 1; i >= 0; i--) if (d[i].id === 'event' || d[i].id === 'advance') d.splice(i, 1);
+    const p = d.find(x => x.id === 'promo');
+    if (p && p.label !== '홍보 및 행사비') {
+      p.label = '홍보 및 행사비';
+      d.splice(d.indexOf(p), 1);
+      const ci = d.findIndex(x => x.id === 'car');
+      d.splice(ci >= 0 ? ci + 1 : d.length, 0, p);
+    }
+  })(S.customExpRows);
   return S.customExpRows;
 }
 
@@ -491,10 +499,11 @@ function getIncRowDefs() {
     S.customIncRows = [
       {id:'ann',   label:'학비'},
       {id:'dep',   label:'학생 보증금 입금'},
-      {id:'short', label:'가수금'},
+      {id:'short', label:'가수금 입금'},
       {id:'other', label:'기타 수입'},
     ];
   }
+  S.customIncRows.forEach(x => { if (x.id === 'short' && x.label === '가수금') x.label = '가수금 입금'; });
   return S.customIncRows;
 }
 
@@ -804,7 +813,7 @@ function calc() {
     rows.push({ m, isActual:!!ad, isSettled, bal, net:rowNet,
       dep:rowDep, ann:rowAnn, short:rowShort, other:rowOther, totalInc:rowInc,
       salary:rowSalary, dorm:rowDorm,
-      promo: ad?ad.promo||0:0, dormfee: ad?ad.dormfee||0:0,
+      promo: ad?(ad.promo||0)+(ad.event||0):0, dormfee: ad?ad.dormfee||0:0,
       event: ad?ad.event||0:0, bus: ad?ad.bus||0:(c.bus?c.bus.val:0),
       card: ad?ad.card||0:0, car: ad?ad.car||0:(c.car?c.car.val:0),
       misc: ad?ad.misc||0:(c.misc?c.misc.val:0),
@@ -890,20 +899,12 @@ function renderMain(r) {
 
   const headRow = \`<tr>\${thd('내역')}\${R.map((_,i)=>{
     const danger=R[i].bal<0, settled=R[i].isSettled;
-    const tag = settled ? '<span class="settled-icon">🔒</span>'
-      : R[i].isActual ? '<span style="color:#34d399;font-size:9px">●</span>'
-      : '<span style="color:#60a5fa;font-size:9px">○</span>';
+    const tag = settled ? '<span class="settled-icon">🔒</span>' : '';
     return \`<th\${danger?' style="color:#f87171"':''}>\${MN[i]}\${danger?' ⚠️':''}\${tag}</th>\`;
   }).join('')}\${thd('합계')}</tr>\`;
   const elHead = document.getElementById('cf-head'); if(elHead) elHead.innerHTML = headRow;
 
   let bodyHtml = '';
-
-  bodyHtml += \`<tr>\${td('구분')}\${R.map(row=>\`<td style="text-align:center">\${
-    row.isSettled ? '<span style="color:#60a5fa;font-size:10px">🔒정산</span>'
-    : row.isActual ? '<span style="color:#34d399;font-size:10px">●실적</span>'
-    : '<span style="color:#60a5fa;font-size:10px">○예측</span>'
-  }</td>\`).join('')}\${td('')}</tr>\`;
 
   // ── 수입 ──
   bodyHtml += \`<tr class="cf-section-row"><td colspan="\${R.length+2}">▸ 수입</td></tr>\`;
@@ -945,10 +946,11 @@ function renderMain(r) {
   bodyHtml += \`<tr>\${td('추가지출 ✏️')}\${R.map((row,i)=>{
     const m=i+1;
     const ee = S.extraExpense[m]||{};
-    const v = ee.amount||0; const lbl = ee.label||'';
-    if (row.isActual) return \`<td style="color:#64748b">-</td>\`;
+    const adv = row.advance||0;
+    const v = (row.isActual?0:(ee.amount||0)) + adv; const lbl = row.isActual ? (adv?'가수금':'') : (ee.label||(adv?'가수금 포함':''));
+    if (row.isActual) return \`<td style="\${adv>0?'color:#fb923c':'color:#64748b'}">\${adv>0?\`<div style='font-size:11px'>\${fmt(adv)}</div><div style='font-size:10px;color:#94a3b8'>\${lbl}</div>\`:'-'}</td>\`;
     return \`<td style="cursor:pointer;\${v>0?'color:#fb923c':''}" onclick="editExtraExpense(\${m},this)" title="클릭: 추가 지출 입력">\${v>0?\`<div style='font-size:11px'>\${fmt(v)}</div><div style='font-size:10px;color:#94a3b8'>\${lbl}</div>\`:'<span style=\\'color:#475569;font-size:10px\\'>+ 입력</span>'}</td>\`;
-  }).join('')}\${td(fmt(Object.values(S.extraExpense).reduce((s,x)=>s+(x.amount||0),0)),'cell-expense')}</tr>\`;
+  }).join('')}\${td(fmt(Object.values(S.extraExpense).reduce((s,x)=>s+(x.amount||0),0)+R.reduce((s,x)=>s+(x.advance||0),0)),'cell-expense')}</tr>\`;
 
   bodyHtml += \`<tr class="sum-row">\${td('지출합계')}\${R.map(row=>\`<td class="cell-expense">\${fmt(row.totalExp)}</td>\`).join('')}\${td(fmt(r.totalExp),'cell-expense')}</tr>\`;
 
@@ -1192,7 +1194,7 @@ const INP_STYLE = 'width:110px;background:#252840;border:1px solid #3d4166;borde
 const EX_LEGACY = { income:{'학비':'ann','단기프로그램':'short','기타 수입':'other','가수금 입금':'short'}, expense:{'고정비':'salary','학비':'tuition','기타':'misc','가수금 출금':'advance'} };
 function exEndMonth(e) { return e.repeat === 'monthly' ? 12 : e.repeat === 'range' ? (e.endMonth || e.month) : e.month; }
 function exApplies(e, y, m) { return e.year === y && m >= e.month && m <= exEndMonth(e); }
-function exCatId(e) { return e.catId || (EX_LEGACY[e.type] && EX_LEGACY[e.type][e.category]) || (e.type === 'income' ? 'other' : 'misc'); }
+function exCatId(e) { if (e.catId === 'event') return 'promo'; return e.catId || (EX_LEGACY[e.type] && EX_LEGACY[e.type][e.category]) || (e.type === 'income' ? 'other' : 'misc'); }
 function exCatLabel(e) {
   const id = exCatId(e);
   const d = (e.type === 'income' ? getIncRowDefs() : getExpRowDefs()).find(x => x.id === id);
