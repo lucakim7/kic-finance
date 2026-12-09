@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v45-sprule
+// build: 20261209-v46-learnfix
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -1447,7 +1447,7 @@ function extractTx(rows) {
     const emp=isPersonPay(detail, desc, key, out)||(sp&&out>0);
     const _dim=new Date(Date.UTC(new Date(dt.ts).getUTCFullYear(),new Date(dt.ts).getUTCMonth()+1,0)).getUTCDate();
     const dayKey=_day===_dim?99:_day, lk=key+'#d'+dayKey; // 말일은 달마다 28~31일이라 하나로 묶어 학습
-    let cat, ask=false, sug='', blank=false, spAuto=false;
+    let cat, ask=false, sug='', blank=false, spAuto=false, explicit=false;
     const guess=function(n){ let g=categorize(n,'',true); if(g==='misc') g=categorize(lk,''); if(g==='misc'&&inc>0&&out===0) g='income'; if(g==='deposit'&&out>0) g='refund'; return g; };
     if(colCat>=0){
       const rawCat=String(r[colCat]||'').trim();
@@ -1461,9 +1461,10 @@ function extractTx(rows) {
       else if(CAT_ALIAS[rawCat.replace(/\\s/g,'')]) cat=CAT_ALIAS[rawCat.replace(/\\s/g,'')];
       else if((cat=categorize(rawCat,'',true))!=='misc'&&isInCat(cat)===(inc>0&&out===0)){}
       else { cat=(inc>0&&out===0)?'income':'misc'; ask=true; sug=guess(rawCat); unknown[rawCat]=(unknown[rawCat]||0)+1; }
+      explicit=!!rawCat&&!ask;
     } else {
       cat=categorize(lk, '');
-      blank=cat==='misc';
+      blank=cat==='misc'&&S.customCategoryMap[lk.toLowerCase()]===undefined&&S.customCategoryMap[key.toLowerCase()]===undefined; // 학습된 기타지출은 빈칸이 아님
       if(sp&&out>0&&(cat==='misc'||cat==='salary')){ spAuto=true; cat='advance'; } // 대표자 지급: 아래에서 급여일·건수로 판단
       // 키워드에 안 걸린 입금은 수입으로 (출금은 기타지출 유지)
       if(cat==='misc' && inc>0 && out===0) cat='income';
@@ -1475,14 +1476,14 @@ function extractTx(rows) {
     const mism = isInCat(cat) ? (out>0&&inc===0) : (cat==='advance' ? false : (inc>0&&out===0));
     if (mism) cat = (inc>0&&out===0) ? 'income' : 'misc';
     const note = mism?'입출금 방향과 분류 불일치':'';
-    txList.push({ month:dt.m, desc, detail, key, lk, emp, sp, person, dayKey, spAuto, note, ask, sug, blank, mism, origCat, day:_day, out, inc, cat, rowIdx:i, extra: extraTxt });
+    txList.push({ month:dt.m, desc, detail, key, lk, emp, sp, person, dayKey, spAuto, explicit, note, ask, sug, blank, mism, origCat, day:_day, out, inc, cat, rowIdx:i, extra: extraTxt });
   }
 
   // 대표자(김시형·이지희) 지급: 월급날(학습된 급여일)에 그 사람 지급이 1건이면 급여, 2건 이상이면 빈칸(확인 요청), 월급날이 아니면 가수금
   { const cnt={}; txList.forEach(function(t){ if(t.sp&&t.out>0){ const k=t.person+'|'+t.month+'|'+t.dayKey; cnt[k]=(cnt[k]||0)+1; } });
     txList.forEach(function(t){ if(!t.spAuto) return;
       const n=salaryDays(t.person).indexOf(t.dayKey)>=0?cnt[t.person+'|'+t.month+'|'+t.dayKey]:0;
-      if(n>=2){ t.cat='advance'; t.blank=true; if(t.ask) t.sug='advance'; return; }
+      if(n>=2){ const mx=Math.max.apply(null,txList.filter(u=>u.sp&&u.out>0&&u.person===t.person&&u.month===t.month&&u.dayKey===t.dayKey).map(u=>u.out)); t.cat=t.out===mx?'salary':'advance'; t.blank=false; t.ask=false; return; } // 2건 이상: 가장 큰 금액을 급여, 나머지는 가수금으로 판단
       t.cat=n===1?'salary':'advance'; t.blank=false; t.ask=false; }); }
   // 월말 결산 잔고 = 그 달 마지막 거래일의 마지막 거래 후 잔액
   // (파일이 최신순이면 같은 날 안에서는 맨 위 행이 마지막 거래)
@@ -1628,10 +1629,10 @@ function compareLearn(txList) {
     if (t.mism || t.ask) return;
     const key = (t.lk || t.key || t.desc || '').toLowerCase();
     if (!key.trim()) return;
-    const o = g[key] || (g[key] = { desc: (t.key || t.desc) + (/#d(\\d+)$/.test(t.lk || '') ? ' (' + (RegExp.$1 === '99' ? '말일' : RegExp.$1 + '일') + ')' : ''), emp: !!t.emp, n: 0, inc: 0, out: 0, cats: {}, known: S.customCategoryMap[key] !== undefined || S.customCategoryMap[key.replace(/#d\\d+$/, '')] !== undefined, prev: null, det: {} });
+    const o = g[key] || (g[key] = { desc: (t.key || t.desc) + (/#d(\\d+)$/.test(t.lk || '') ? ' (' + (RegExp.$1 === '99' ? '말일' : RegExp.$1 + '일') + ')' : ''), emp: !!t.emp, sp: !!t.sp, expl: true, n: 0, inc: 0, out: 0, cats: {}, known: S.customCategoryMap[key] !== undefined || S.customCategoryMap[key.replace(/#d\\d+$/, '')] !== undefined, prev: null, det: {} });
     if (o.prev === null) { let p = categorize(t.lk || t.key || t.desc, ''); if (p === 'misc' && t.inc > 0 && t.out === 0) p = 'income'; if (p === 'deposit' && t.out > 0) p = 'refund'; o.prev = S.customCategoryMap[key] !== undefined ? S.customCategoryMap[key] : p; }
     const dk = (t.detail || t.desc || '').trim(); o.det[dk] = (o.det[dk] || 0) + 1;
-    o.n++; o.inc += t.inc; o.out += t.out; o.cats[t.cat] = (o.cats[t.cat] || 0) + 1;
+    o.expl = o.expl && !!t.explicit; o.n++; o.inc += t.inc; o.out += t.out; o.cats[t.cat] = (o.cats[t.cat] || 0) + 1;
   });
   const lab = k => (CATEGORIES[k] && CATEGORIES[k].label) || k;
   const rows = [], bases = {}, info = {};
@@ -1639,8 +1640,8 @@ function compareLearn(txList) {
     const o = g[key], cs = Object.keys(o.cats);
     if (cs.length > 1) { info[key] = { kind: '충돌', prev: lab(o.prev) }; rows.push({ kind: '충돌', o, prev: lab(o.prev), now: cs.map(c => lab(c) + ' ' + o.cats[c] + '건').join(' / ') }); return; }
     const cat = cs[0];
-    if (!o.emp) { const bk = key.replace(/#d\\d+$/, ''); (bases[bk] || (bases[bk] = {}))[cat] = 1; }
-    if (o.emp && cat === 'misc') { info[key] = { kind: '확인필요', prev: '-' }; rows.push({ kind: '확인필요', o, prev: '-', now: lab(cat) }); return; }
+    if (!o.emp || (cat !== 'salary' && !o.sp)) { const bk = key.replace(/#d\\d+$/, ''); (bases[bk] || (bases[bk] = {}))[cat] = 1; }
+    if (o.emp && cat === 'misc' && !o.expl) { info[key] = { kind: '확인필요', prev: '-' }; rows.push({ kind: '확인필요', o, prev: '-', now: lab(cat) }); return; }
     S.customCategoryMap[key] = cat;
     info[key] = { kind: o.prev !== cat ? '변경' : (o.known ? '동일' : '신규'), prev: lab(o.prev) };
     if (o.prev !== cat) rows.push({ kind: '변경', o, prev: lab(o.prev), now: lab(cat) });
