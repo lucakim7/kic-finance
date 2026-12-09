@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v42-gas
+// build: 20261209-v43-salaryday
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -1387,6 +1387,7 @@ function _parseDateTime(raw){
 const SALARY_PEOPLE = ['김시형','이지희'];
 // 직원 판단: 기재내용이 한글 2~4자 사람 이름처럼 보이고(회사·기관 단어 제외), 키워드·학습된 분류가 없는 출금
 const ORG_WORDS = /(은행|보험|공단|학교|학원|회사|주식|카드|협회|통신|전력|가스|세무|센터|병원|약국|마트|식당|여행|운수|렌터카|국고|지로|이체)/;
+function salaryDays(p) { return Object.keys(S.customCategoryMap).filter(k => k.indexOf(p + '#급여일#d') === 0).map(k => +k.split('#d')[1]); }
 function isPersonPay(detail, desc, key, out) {
   const nm = String(detail || desc || '').trim();
   return out > 0 && /^[가-힣]{2,4}$/.test(nm) && !ORG_WORDS.test(nm) && categorize(nm, '') === 'misc';
@@ -1442,17 +1443,18 @@ function extractTx(rows) {
     const key=(detail+' '+textCols([colDesc,colDetail]).join(' ')).trim()||desc;
     const amt=inc||out, kl=key.toLowerCase();
     const sp=SALARY_PEOPLE.some(function(n){ return (desc+' '+detail+' '+extraTxt).indexOf(n)>=0; });
+    const person=SALARY_PEOPLE.find(function(n){ return (desc+' '+detail+' '+extraTxt).indexOf(n)>=0; })||'';
     const emp=isPersonPay(detail, desc, key, out)||(sp&&out>0);
     const _dim=new Date(Date.UTC(new Date(dt.ts).getUTCFullYear(),new Date(dt.ts).getUTCMonth()+1,0)).getUTCDate();
-    const lk=key+'#d'+(_day===_dim?99:_day); // 말일은 달마다 28~31일이라 하나로 묶어 학습
-    let cat, ask=false, sug='', blank=false;
-    const guess=function(n){ let g=categorize(n,'',true); if(g==='misc') g=categorize(lk,''); if(g==='misc'&&inc>0&&out===0) g='income'; if(g==='deposit'&&out>0) g='refund'; if(sp&&out>0&&g==='misc') g='advance'; return g; };
+    const dayKey=_day===_dim?99:_day, lk=key+'#d'+dayKey; // 말일은 달마다 28~31일이라 하나로 묶어 학습
+    let cat, ask=false, sug='', blank=false, spAuto=false;
+    const guess=function(n){ let g=categorize(n,'',true); if(g==='misc') g=categorize(lk,''); if(g==='misc'&&inc>0&&out===0) g='income'; if(g==='deposit'&&out>0) g='refund'; return g; };
     if(colCat>=0){
       const rawCat=String(r[colCat]||'').trim();
       const byLabel=Object.entries(CATEGORIES).find(([,v])=>v.label===rawCat);
       if(rawCat.replace(/\\s/g,'')==='학비') cat=(inc>0&&out===0)?'tuitionin':'tuition';
       else if(byLabel) cat=byLabel[0];
-      else if(!rawCat){ cat=(inc>0&&out===0)?'income':'misc'; ask=true; sug=guess(rawCat); }
+      else if(!rawCat){ cat=(inc>0&&out===0)?'income':'misc'; ask=true; sug=guess(rawCat); if(sp&&out>0) spAuto=true; }
       else if(CATEGORIES[rawCat]) cat=rawCat;
       else if(/^(학생)?보증금$/.test(rawCat.replace(/\\s/g,''))) cat=(inc>0&&out===0)?'deposit':'refund';
       else if(rawCat.replace(/\\s/g,'')==='학비') cat=(inc>0&&out===0)?'tuitionin':'tuition';
@@ -1462,20 +1464,25 @@ function extractTx(rows) {
     } else {
       cat=categorize(lk, '');
       blank=cat==='misc';
-      if(sp&&out>0&&cat==='misc'){ cat='advance'; blank=false; } // 대표자 지급: 학습된 분류가 없으면 가수금
+      if(sp&&out>0&&(cat==='misc'||cat==='salary')){ spAuto=true; cat='advance'; } // 대표자 지급: 아래에서 급여일·건수로 판단
       // 키워드에 안 걸린 입금은 수입으로 (출금은 기타지출 유지)
       if(cat==='misc' && inc>0 && out===0) cat='income';
       if(cat==='deposit' && out>0) cat='refund';
       // 대표자: 입금은 가수금, 지급은 학습된 분류(날짜별)를 따르고 없으면 확인 요청
-      if(sp&&inc>0&&out===0) cat='advance';
+      if(sp&&inc>0&&out===0){ cat='advance'; blank=false; }
     }
         const origCat = cat;
     const mism = isInCat(cat) ? (out>0&&inc===0) : (cat==='advance' ? false : (inc>0&&out===0));
     if (mism) cat = (inc>0&&out===0) ? 'income' : 'misc';
     const note = mism?'입출금 방향과 분류 불일치':'';
-    txList.push({ month:dt.m, desc, detail, key, lk, emp, sp, note, ask, sug, blank, mism, origCat, day:_day, out, inc, cat, rowIdx:i, extra: extraTxt });
+    txList.push({ month:dt.m, desc, detail, key, lk, emp, sp, person, dayKey, spAuto, note, ask, sug, blank, mism, origCat, day:_day, out, inc, cat, rowIdx:i, extra: extraTxt });
   }
 
+  // 대표자(김시형·이지희) 지급: 학습된 급여일에 그 사람 지급이 1건이면 급여, 급여일이 아니거나 2건 이상이면 빈칸(확인 요청, 의견: 가수금)
+  { const cnt={}; txList.forEach(function(t){ if(t.sp&&t.out>0){ const k=t.person+'|'+t.month+'|'+t.dayKey; cnt[k]=(cnt[k]||0)+1; } });
+    txList.forEach(function(t){ if(!t.spAuto) return;
+      const pass=salaryDays(t.person).indexOf(t.dayKey)>=0 && cnt[t.person+'|'+t.month+'|'+t.dayKey]===1;
+      if(t.ask){ t.sug=pass?'salary':'advance'; } else { t.cat=pass?'salary':'advance'; t.blank=!pass; } }); }
   // 월말 결산 잔고 = 그 달 마지막 거래일의 마지막 거래 후 잔액
   // (파일이 최신순이면 같은 날 안에서는 맨 위 행이 마지막 거래)
   const asc=(firstTs===null||lastTs===null)?true:firstTs<=lastTs;
@@ -1637,6 +1644,7 @@ function compareLearn(txList) {
     info[key] = { kind: o.prev !== cat ? '변경' : (o.known ? '동일' : '신규'), prev: lab(o.prev) };
     if (o.prev !== cat) rows.push({ kind: '변경', o, prev: lab(o.prev), now: lab(cat) });
   });
+  txList.forEach(function(t){ if (t.sp && t.out > 0 && t.cat === 'salary' && !t.ask && !t.mism && t.person) S.customCategoryMap[t.person + '#급여일#d' + t.dayKey] = 'salary'; });
   Object.keys(bases).forEach(function(bk){ const cs = Object.keys(bases[bk]); if (cs.length === 1) S.customCategoryMap[bk] = cs[0]; });
   const ord = { '확인필요': 0, '충돌': 1, '변경': 2, '신규': 3 };
   rows.sort((a, b) => ord[a.kind] - ord[b.kind] || (b.o.inc + b.o.out) - (a.o.inc + a.o.out));
