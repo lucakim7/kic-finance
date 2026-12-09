@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v55-nodefault
+// build: 20261209-v56-reclick
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -1829,15 +1829,20 @@ function renderRealestate() {
   const inp = 'background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:4px 6px;font-size:12px';
   tbody.innerHTML = P.map((p, i) => {
     const ptype = p.type||'office';
-    const typeSelect = \`<select style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:\${typeColors[ptype]};padding:4px 6px;font-size:12px;width:72px" onchange="S.propDraft[\${i}].type=this.value;renderRealestate()">\${['office','dorm','other'].map(t=>\`<option value="\${t}"\${ptype===t?' selected':''}>\${typeLabels[t]}</option>\`).join('')}</select>\`;
+    const typeSelect = \`<select style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:\${typeColors[ptype]};padding:4px 6px;font-size:12px;width:72px" onchange="S.propDraft[\${i}].type=this.value;this.style.color=({office:'#60a5fa',dorm:'#fbbf24',other:'#94a3b8'})[this.value];reTotals()">\${['office','dorm','other'].map(t=>\`<option value="\${t}"\${ptype===t?' selected':''}>\${typeLabels[t]}</option>\`).join('')}</select>\`;
     return \`<tr style="border-bottom:1px solid #1e2135">
-      <td style="padding:5px 3px"><input style="width:120px;\${inp}" value="\${p.name}" onchange="S.propDraft[\${i}].name=this.value;renderRealestate()"></td>
+      <td style="padding:5px 3px"><input style="width:120px;\${inp}" value="\${p.name}" onchange="S.propDraft[\${i}].name=this.value;reTotals()"></td>
       <td style="padding:5px 3px;text-align:center">\${typeSelect}</td>
-      <td style="padding:5px 3px;text-align:right">\${numInp(p.deposit,'width:90px;text-align:right;'+inp,'0',\`S.propDraft[\${i}].deposit=parseComma(this.value);renderRealestate()\`)}</td>
-      <td style="padding:5px 3px;text-align:right">\${numInp(p.monthly_rent,'width:90px;text-align:right;'+inp,'0',\`S.propDraft[\${i}].monthly_rent=parseComma(this.value);renderRealestate()\`)}</td>
+      <td style="padding:5px 3px;text-align:right">\${numInp(p.deposit,'width:90px;text-align:right;'+inp,'0',\`S.propDraft[\${i}].deposit=parseComma(this.value);reTotals()\`)}</td>
+      <td style="padding:5px 3px;text-align:right">\${numInp(p.monthly_rent,'width:90px;text-align:right;'+inp,'0',\`S.propDraft[\${i}].monthly_rent=parseComma(this.value);reTotals()\`)}</td>
       <td style="padding:5px 3px 5px 14px;text-align:center"><button onclick="removeProperty(\${i})" style="background:#7f1d1d;border:1px solid #991b1b;color:#fca5a5;border-radius:5px;padding:3px 10px;font-size:11px;cursor:pointer">삭제</button></td>
     </tr>\`;
   }).join('');
+  reTotals();
+}
+function reTotals() {
+  const P = S.propDraft; if (!P) return;
+  const typeColors = {office:'#60a5fa', dorm:'#fbbf24', other:'#94a3b8'};
   const totDep = P.reduce((s,p)=>s+(parseInt(p.deposit)||0), 0);
   const dirty = JSON.stringify(P) !== JSON.stringify(S.properties);
   const el = document.getElementById('re-total');
@@ -1853,10 +1858,6 @@ function addProperty() {
 function removeProperty(i) {
   S.propDraft.splice(i, 1);
   renderRealestate();
-}
-function removeProperty(i) {
-  S.properties.splice(i, 1);
-  renderRealestate(); render();
 }
 
 function ensureEIA(month) {
