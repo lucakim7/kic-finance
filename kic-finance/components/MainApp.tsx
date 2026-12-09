@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v52-propsave
+// build: 20261209-v53-saveall
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -380,6 +380,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
 <!-- 비용 현황 -->
 <div id="tab-fixedcost" class="panel">
   <div class="cost-panel">
+    <div style="position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;margin-bottom:10px;padding:8px 12px;background:#1a1d2e;border:1px solid #2d3148;border-radius:8px"><button id="fc-save-btn" onclick="saveAll()" style="padding:8px 22px;background:#10b981;color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer">💾 저장</button><span id="fc-save-msg" style="font-size:12px;color:#94a3b8">모든 값이 저장되어 있습니다.</span></div>
     <div style="font-size:11px;color:#64748b;margin-bottom:10px;padding:8px 12px;background:#1a1d2e;border-left:3px solid #60a5fa;border-radius:4px">ℹ／ 이 탭의 수치는 예측용 대략값입니다. 실적 업로드 탭에서 엑셀 데이터를 넣으면 실제 값으로 확정됩니다.</div>
     <div class="cost-grid">
       <div class="cost-card">
@@ -432,7 +433,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
         <tbody id="re-tbody"></tbody>
       </table>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
-        <div><button onclick="addProperty()" style="padding:7px 16px;background:#3b82f6;color:white;border:none;border-radius:6px;font-size:12px;cursor:pointer">+ 부동산 추가</button> <button id="re-save-btn" onclick="saveProperties()" style="padding:7px 16px;background:#10b981;color:white;border:none;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;margin-left:6px">💾 저장</button></div>
+        <div><button onclick="addProperty()" style="padding:7px 16px;background:#3b82f6;color:white;border:none;border-radius:6px;font-size:12px;cursor:pointer">+ 부동산 추가</button></div>
         <div id="re-total" style="font-size:12px;color:#94a3b8"></div>
       </div>
     </div>
@@ -1248,7 +1249,7 @@ function renderExtraList() {
 function renderFixedCost() {
   ['salary','teacher','tax','misc','car'].forEach(k=>{
     const el=document.getElementById('fc-'+k+'-wrap');
-    if(el) el.innerHTML=numInp(S.costs[k].val, INP_STYLE,'',\`setCost('\${k}',parseComma(this.value))\`);
+    if(el) el.innerHTML=numInp(pv('c',k), INP_STYLE,'',\`setCost('\${k}',parseComma(this.value))\`);
   });
   const dormRentFC = propSum(S.properties,'dorm');
   const officeTotalFC = propSum(S.properties,'office');
@@ -1260,15 +1261,15 @@ function renderFixedCost() {
   if(pcEl) {
     pcEl.innerHTML = \`
       <div class="cost-row"><span style="color:#94a3b8;font-size:12px">\${S.tuition.regular.label}</span>
-        <div style="display:flex;align-items:center">\${numInp(S.tuition.regular.val,INP_STYLE,'',\`setTuition('regular',parseComma(this.value))\`)}<span class="cost-unit">\${S.tuition.regular.unit}</span></div></div>
+        <div style="display:flex;align-items:center">\${numInp(pv('t','regular'),INP_STYLE,'',\`setTuition('regular',parseComma(this.value))\`)}<span class="cost-unit">\${S.tuition.regular.unit}</span></div></div>
       <div class="cost-row"><span style="color:#94a3b8;font-size:12px">외부 기숙사비 <span style="font-size:10px;color:#475569">(부동산 '기숙사' 월세+관리비 합계)</span></span>
         <div style="display:flex;align-items:center"><span style="\${DISP_STYLE}">\${dormRentFC.toLocaleString()}</span><span class="cost-unit">원/월</span></div></div>
       <div class="cost-row"><span style="color:#94a3b8;font-size:12px">급식비</span>
-        <div style="display:flex;align-items:center">\${numInp(S.costs.meals.val,INP_STYLE,'',\`setCost('meals',parseComma(this.value))\`)}<span class="cost-unit">원/월</span></div></div>
+        <div style="display:flex;align-items:center">\${numInp(pv('c','meals'),INP_STYLE,'',\`setCost('meals',parseComma(this.value))\`)}<span class="cost-unit">원/월</span></div></div>
       <div class="cost-row"><span style="color:#94a3b8;font-size:12px">통학버스비</span>
-        <div style="display:flex;align-items:center">\${numInp(S.costs.bus.val,INP_STYLE,'',\`setCost('bus',parseComma(this.value))\`)}<span class="cost-unit">원/월</span></div></div>
+        <div style="display:flex;align-items:center">\${numInp(pv('c','bus'),INP_STYLE,'',\`setCost('bus',parseComma(this.value))\`)}<span class="cost-unit">원/월</span></div></div>
       <div class="cost-row"><span style="color:#94a3b8;font-size:12px">\${S.tuition.deposit.label}</span>
-        <div style="display:flex;align-items:center">\${numInp(S.tuition.deposit.val,INP_STYLE,'',\`setTuition('deposit',parseComma(this.value))\`)}<span class="cost-unit">\${S.tuition.deposit.unit}</span></div></div>\`;
+        <div style="display:flex;align-items:center">\${numInp(pv('t','deposit'),INP_STYLE,'',\`setTuition('deposit',parseComma(this.value))\`)}<span class="cost-unit">\${S.tuition.deposit.unit}</span></div></div>\`;
   }
   renderRealestate();
 }
@@ -1809,8 +1810,25 @@ function updateGradDisplay() {
   }
 }
 
-function setCost(k,v){S.costs[k].val=parseComma(v); render();}
-function setTuition(k,v){S.tuition[k].val=parseComma(v); render();}
+// 비용 현황 입력값은 '저장'을 누를 때 한꺼번에 반영 (그 전에는 임시값)
+S.pend = {};
+const pv = (t, k) => S.pend[t + ':' + k] !== undefined ? S.pend[t + ':' + k] : (t === 'c' ? S.costs[k].val : S.tuition[k].val);
+function setCost(k,v){ S.pend['c:'+k]=parseComma(v); updateSaveBar(); }
+function setTuition(k,v){ S.pend['t:'+k]=parseComma(v); updateSaveBar(); }
+function isFcDirty(){ return Object.keys(S.pend).length>0 || (S.propDraft && JSON.stringify(S.propDraft)!==JSON.stringify(S.properties)); }
+function updateSaveBar(){
+  const el=document.getElementById('fc-save-msg'); if(!el) return;
+  el.innerHTML = isFcDirty() ? '<b style="color:#fbbf24">저장하지 않은 변경이 있습니다. 저장을 눌러야 현황·현금흐름표·대시보드에 반영됩니다.</b>' : '모든 값이 저장되어 있습니다.';
+}
+function saveAll(){
+  Object.keys(S.pend).forEach(function(x){ const t=x[0], k=x.slice(2); if(t==='c') S.costs[k].val=S.pend[x]; else S.tuition[k].val=S.pend[x]; });
+  S.pend={};
+  if(S.propDraft) S.properties=JSON.parse(JSON.stringify(S.propDraft));
+  S.propDraft=null;
+  render(); renderFixedCost(); updateSaveBar();
+  const b=document.getElementById('fc-save-btn');
+  if(b){ const t=b.textContent; b.textContent='✅ 저장되었습니다'; setTimeout(function(){ b.textContent=t; },1500); }
+}
 
 function renderRealestate() {
   const tbody = document.getElementById('re-tbody');
@@ -1835,15 +1853,8 @@ function renderRealestate() {
   const totDep = P.reduce((s,p)=>s+(parseInt(p.deposit)||0), 0);
   const dirty = JSON.stringify(P) !== JSON.stringify(S.properties);
   const el = document.getElementById('re-total');
-  if (el) el.innerHTML = \`보증금 <b style="color:#60a5fa">\${totDep.toLocaleString()}원</b> &nbsp;│&nbsp; 사무실 <b style="color:#60a5fa">\${propSum(P,'office').toLocaleString()}원</b> │ 기숙사 <b style="color:#fbbf24">\${propSum(P,'dorm').toLocaleString()}원</b> │ 기타 <b style="color:#94a3b8">\${propSum(P,'other').toLocaleString()}원</b> /월 (월세+관리비)\` + (dirty ? ' &nbsp;<b style="color:#fbbf24">· 저장하지 않은 변경이 있습니다</b>' : '');
-}
-
-function saveProperties() {
-  S.properties = JSON.parse(JSON.stringify(S.propDraft || S.properties));
-  S.propDraft = null;
-  render(); renderFixedCost();
-  const b = document.getElementById('re-save-btn');
-  if (b) { const t = b.textContent; b.textContent = '✅ 저장되었습니다'; setTimeout(function(){ b.textContent = t; }, 1500); }
+  if (el) el.innerHTML = \`보증금 <b style="color:#60a5fa">\${totDep.toLocaleString()}원</b> &nbsp;│&nbsp; 사무실 <b style="color:#60a5fa">\${propSum(P,'office').toLocaleString()}원</b> │ 기숙사 <b style="color:#fbbf24">\${propSum(P,'dorm').toLocaleString()}원</b> │ 기타 <b style="color:#94a3b8">\${propSum(P,'other').toLocaleString()}원</b> /월 (월세+관리비)\` + (dirty ? ' &nbsp;<b style="color:#fbbf24">· 저장 전</b>' : '');
+  updateSaveBar();
 }
 
 function addProperty() {
@@ -1975,7 +1986,7 @@ function loadData() {
       if (hasNew) S.customIncRows = d.customIncRows;
     }
     syncCategories();
-    S.propDraft = null;
+    S.propDraft = null; S.pend = {};
     if (d.properties) S.properties = d.properties.map(p=>({
       type:'office', ...p,
       monthly_rent: mig(parseInt(p.monthly_rent)||0),
