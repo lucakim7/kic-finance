@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v56-reclick
+// build: 20261209-v57-carry
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -317,7 +317,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
   <div class="main-layout">
     <div class="right-panel">
       <div class="cf-title">
-        <span id="cf-year-label">📅 월별 현금흐름</span>
+        <button style="background:#334155;border:1px solid #475569;color:#e2e8f0;border-radius:5px;padding:2px 8px;font-size:11px;cursor:pointer;margin:0 6px" onclick="changeYear(-1)">◀</button><span id="cf-year-label">📅 월별 현금흐름</span><button style="background:#334155;border:1px solid #475569;color:#e2e8f0;border-radius:5px;padding:2px 8px;font-size:11px;cursor:pointer;margin:0 6px" onclick="changeYear(1)">▶</button>
         <span id="cf-legend" style="font-size:11px;color:#64748b">│ <span style="color:#60a5fa">🔒</span> 정산완료</span>
         <span id="cf-warning"></span>
       </div>
@@ -774,6 +774,7 @@ function calc() {
     rows.push(rowObj);
     Object.entries(rowExtraItems).forEach(([k, v]) => { rows[rows.length-1][k] = (rows[rows.length-1][k] || 0) + v; });
   }
+  (S.yearEnd=S.yearEnd||{})[S.viewYear]=rows[11].bal;
   return { rows, totalInc, totalExp, annualNet:totalInc-totalExp, finalBal:rows[11].bal };
 }
 
@@ -1721,6 +1722,7 @@ function changeYear(delta) {
   }
   S.viewYear = newYear;
   loadYearSnapshot(newYear);
+  if (newYear > THIS_YEAR && S.yearEnd && S.yearEnd[newYear-1] != null) S.startBalance = S.yearEnd[newYear-1];
   updateYearUI(); render();
 }
 
@@ -1913,7 +1915,7 @@ function saveData() {
   try {
     saveYearSnapshot(S.viewYear);
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      startBalance: S.startBalance,
+      startBalance: (S.viewYear !== THIS_YEAR && S.yearData[THIS_YEAR] && S.yearData[THIS_YEAR].startBalance != null) ? S.yearData[THIS_YEAR].startBalance : S.startBalance,
       students: Object.fromEntries(Object.entries(S.students).map(([k,v])=>[k,v.val])),
       costs: Object.fromEntries(Object.entries(S.costs).map(([k,v])=>[k,v.val])),
       tuition: Object.fromEntries(Object.entries(S.tuition).map(([k,v])=>[k,v.val])),
