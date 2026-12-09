@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v53-saveall
+// build: 20261209-v54-layout
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -382,9 +382,10 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
   <div class="cost-panel">
     <div style="position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;margin-bottom:10px;padding:8px 12px;background:#1a1d2e;border:1px solid #2d3148;border-radius:8px"><button id="fc-save-btn" onclick="saveAll()" style="padding:8px 22px;background:#10b981;color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer">💾 저장</button><span id="fc-save-msg" style="font-size:12px;color:#94a3b8">모든 값이 저장되어 있습니다.</span></div>
     <div style="font-size:11px;color:#64748b;margin-bottom:10px;padding:8px 12px;background:#1a1d2e;border-left:3px solid #60a5fa;border-radius:4px">ℹ／ 이 탭의 수치는 예측용 대략값입니다. 실적 업로드 탭에서 엑셀 데이터를 넣으면 실제 값으로 확정됩니다.</div>
-    <div class="cost-grid">
-      <div class="cost-card">
-        <div class="card-title">👤 인건비</div>
+    <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">
+    <div class="cost-card" style="flex:1 1 400px;min-width:0;margin:0">
+      <div class="card-title">💰 항목별 입력</div>
+<div style="font-size:11px;font-weight:700;color:#60a5fa;margin:12px 0 2px">👤 인건비</div>
         <div class="cost-row">
           <span style="color:#94a3b8;font-size:12px">직원 급여</span>
           <div style="display:flex;align-items:center"><div id="fc-salary-wrap"></div><span class="cost-unit">원/월</span></div>
@@ -393,17 +394,10 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
           <span style="color:#94a3b8;font-size:12px">한국어 강사료</span>
           <div style="display:flex;align-items:center"><div id="fc-teacher-wrap"></div><span class="cost-unit">원/월(10개월)</span></div>
         </div>
-      </div>
-
-      <div class="cost-card">
-        <div class="card-title">🎓 프로그램 운영비</div>
-        <div id="program-controls"></div>
-      </div>
-
-      <div class="cost-card">
-        <div class="card-title">📌 기타 고정비</div>
+      <div style="font-size:11px;font-weight:700;color:#60a5fa;margin:12px 0 2px">🎓 프로그램 운영비</div>        <div id="program-controls"></div>
+<div style="font-size:11px;font-weight:700;color:#60a5fa;margin:12px 0 2px">📌 기타 고정비</div>
         <div class="cost-row">
-          <span style="color:#94a3b8;font-size:12px">사무실 임대료 <span style="font-size:10px;color:#475569">(월세+관리비)</span></span>
+          <span style="color:#94a3b8;font-size:12px">사무실 임대료 <span style="font-size:10px;color:#475569">(부동산 '사무실' 월세 합계)</span></span>
           <div style="display:flex;align-items:center"><span id="fc-office-display" style="width:140px;background:#1a1d2e;border:1px solid #2d3148;border-radius:6px;color:#94a3b8;padding:5px 8px;text-align:right;font-size:13px;display:inline-block">0</span><span class="cost-unit">원/월</span></div>
         </div>
         <div class="cost-row">
@@ -414,21 +408,16 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
           <span style="color:#94a3b8;font-size:12px">기타 지출</span>
           <div style="display:flex;align-items:center"><div id="fc-misc-wrap"></div><span class="cost-unit">원/월</span></div>
         </div>
-      </div>
-
-      <div class="cost-card">
-        <div class="card-title">🚌 교통·차량</div>
+      <div style="font-size:11px;font-weight:700;color:#60a5fa;margin:12px 0 2px">🚌 교통·차량</div>
         <div class="cost-row">
           <span style="color:#94a3b8;font-size:12px">법인차량비</span>
           <div style="display:flex;align-items:center"><div id="fc-car-wrap"></div><span class="cost-unit">원/월</span></div>
         </div>
-      </div>
-    </div>
-
-    <div class="cost-card" style="margin-top:16px">
-      <div class="card-title">🏢 부동산 현황 <span style="font-size:11px;color:#64748b">(월세·보증금 입력)</span></div>
+          </div>
+    <div class="cost-card" style="flex:1.6 1 560px;min-width:0;margin:0">
+      <div class="card-title">🏢 부동산 현황 <span style="font-size:11px;color:#64748b">(월세는 관리비를 합친 금액으로 입력)</span></div>
       <table style="width:auto;border-collapse:collapse;font-size:12px;margin-bottom:12px">
-        <thead><tr><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">물건명</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:center;border-bottom:1px solid #3d4166">유형</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:right;border-bottom:1px solid #3d4166">보증금 (원)</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:right;border-bottom:1px solid #3d4166">월세 (원/월)</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:right;border-bottom:1px solid #3d4166">관리비 (원/월)</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:right;border-bottom:1px solid #3d4166">월세+관리비</th><th style="background:#252840;color:#94a3b8;padding:7px 3px 7px 14px;text-align:center;border-bottom:1px solid #3d4166">삭제</th>
+        <thead><tr><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">물건명</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:center;border-bottom:1px solid #3d4166">유형</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:right;border-bottom:1px solid #3d4166">보증금 (원)</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:right;border-bottom:1px solid #3d4166">월세 (원/월, 관리비 포함)</th><th style="background:#252840;color:#94a3b8;padding:7px 3px 7px 14px;text-align:center;border-bottom:1px solid #3d4166">삭제</th>
         </tr></thead>
         <tbody id="re-tbody"></tbody>
       </table>
@@ -436,6 +425,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
         <div><button onclick="addProperty()" style="padding:7px 16px;background:#3b82f6;color:white;border:none;border-radius:6px;font-size:12px;cursor:pointer">+ 부동산 추가</button></div>
         <div id="re-total" style="font-size:12px;color:#94a3b8"></div>
       </div>
+    </div>
     </div>
   </div>
 </div>
@@ -689,7 +679,7 @@ function calc() {
     const hasT=(m>=3&&m<=7)||(m>=9&&m<=12);
     const totalRent = propSum(S.properties);
     const rentAdj = getRentAdjustment(S.viewYear, m);
-    return c.salary.val+c.bus.val+c.car.val+c.tax.val+(totalRent+rentAdj)+c.meals.val+c.misc.val+(hasT?c.teacher.val:0);
+    return c.salary.val+c.bus.val+c.car.val+c.tax.val+(totalRent+rentAdj)+c.misc.val+(hasT?c.teacher.val:0);
   }
 
   const detectedMonths = Object.keys(S.monthEndBalances||{}).map(Number).filter(m=>m>0);
@@ -733,7 +723,7 @@ function calc() {
       const dormRentCalc = propSum(S.properties,'dorm');
       rowSalary=c.salary.val; rowDorm=dormRentCalc;
       rowTax=c.tax.val; rowTeacher=hasTeacher?c.teacher.val:0;
-      rowOffice=officeRentCalc+rentAdj; rowMeals=c.meals.val;
+      rowOffice=officeRentCalc+rentAdj; rowMeals=0;
       rowTuition=tuition; rowRefund=refund;
       const extraExp = (S.extraExpense[m]||{}).amount || 0;
       rowTotalExp=fixed+tuition+refund+rowEventExp+extraExp;
@@ -794,7 +784,7 @@ function totalActive() {
 function bepInfo() {
   const c=S.costs, t=S.tuition;
   const rentTotal=propSum(S.properties);
-  const fixedAnnual=(c.salary.val+c.bus.val+c.car.val+c.tax.val+rentTotal+c.meals.val+c.misc.val)*12+c.teacher.val*10;
+  const fixedAnnual=(c.salary.val+c.bus.val+c.car.val+c.tax.val+rentTotal+c.misc.val)*12+c.teacher.val*10;
   const perStudent=t.annual_fee.val-t.regular.val*4;
   return { fixedAnnual, perStudent, bep: Math.ceil(fixedAnnual/perStudent) };
 }
@@ -1262,10 +1252,8 @@ function renderFixedCost() {
     pcEl.innerHTML = \`
       <div class="cost-row"><span style="color:#94a3b8;font-size:12px">\${S.tuition.regular.label}</span>
         <div style="display:flex;align-items:center">\${numInp(pv('t','regular'),INP_STYLE,'',\`setTuition('regular',parseComma(this.value))\`)}<span class="cost-unit">\${S.tuition.regular.unit}</span></div></div>
-      <div class="cost-row"><span style="color:#94a3b8;font-size:12px">외부 기숙사비 <span style="font-size:10px;color:#475569">(부동산 '기숙사' 월세+관리비 합계)</span></span>
+      <div class="cost-row"><span style="color:#94a3b8;font-size:12px">외부 기숙사비 <span style="font-size:10px;color:#475569">(부동산 '기숙사' 월세 합계)</span></span>
         <div style="display:flex;align-items:center"><span style="\${DISP_STYLE}">\${dormRentFC.toLocaleString()}</span><span class="cost-unit">원/월</span></div></div>
-      <div class="cost-row"><span style="color:#94a3b8;font-size:12px">급식비</span>
-        <div style="display:flex;align-items:center">\${numInp(pv('c','meals'),INP_STYLE,'',\`setCost('meals',parseComma(this.value))\`)}<span class="cost-unit">원/월</span></div></div>
       <div class="cost-row"><span style="color:#94a3b8;font-size:12px">통학버스비</span>
         <div style="display:flex;align-items:center">\${numInp(pv('c','bus'),INP_STYLE,'',\`setCost('bus',parseComma(this.value))\`)}<span class="cost-unit">원/월</span></div></div>
       <div class="cost-row"><span style="color:#94a3b8;font-size:12px">\${S.tuition.deposit.label}</span>
@@ -1845,15 +1833,13 @@ function renderRealestate() {
       <td style="padding:5px 3px;text-align:center">\${typeSelect}</td>
       <td style="padding:5px 3px;text-align:right">\${numInp(p.deposit,'width:90px;text-align:right;'+inp,'0',\`S.propDraft[\${i}].deposit=parseComma(this.value);renderRealestate()\`)}</td>
       <td style="padding:5px 3px;text-align:right">\${numInp(p.monthly_rent,'width:90px;text-align:right;'+inp,'0',\`S.propDraft[\${i}].monthly_rent=parseComma(this.value);renderRealestate()\`)}</td>
-      <td style="padding:5px 3px;text-align:right">\${numInp(p.maintenance,'width:90px;text-align:right;'+inp,'0',\`S.propDraft[\${i}].maintenance=parseComma(this.value);renderRealestate()\`)}</td>
-      <td style="padding:5px 3px;text-align:right;color:#e2e8f0;font-weight:600;width:96px">\${propAmt(p).toLocaleString()}</td>
       <td style="padding:5px 3px 5px 14px;text-align:center"><button onclick="removeProperty(\${i})" style="background:#7f1d1d;border:1px solid #991b1b;color:#fca5a5;border-radius:5px;padding:3px 10px;font-size:11px;cursor:pointer">삭제</button></td>
     </tr>\`;
   }).join('');
   const totDep = P.reduce((s,p)=>s+(parseInt(p.deposit)||0), 0);
   const dirty = JSON.stringify(P) !== JSON.stringify(S.properties);
   const el = document.getElementById('re-total');
-  if (el) el.innerHTML = \`보증금 <b style="color:#60a5fa">\${totDep.toLocaleString()}원</b> &nbsp;│&nbsp; 사무실 <b style="color:#60a5fa">\${propSum(P,'office').toLocaleString()}원</b> │ 기숙사 <b style="color:#fbbf24">\${propSum(P,'dorm').toLocaleString()}원</b> │ 기타 <b style="color:#94a3b8">\${propSum(P,'other').toLocaleString()}원</b> /월 (월세+관리비)\` + (dirty ? ' &nbsp;<b style="color:#fbbf24">· 저장 전</b>' : '');
+  if (el) el.innerHTML = \`보증금 <b style="color:#60a5fa">\${totDep.toLocaleString()}원</b> &nbsp;│&nbsp; 사무실 <b style="color:#60a5fa">\${propSum(P,'office').toLocaleString()}원</b> │ 기숙사 <b style="color:#fbbf24">\${propSum(P,'dorm').toLocaleString()}원</b> │ 기타 <b style="color:#94a3b8">\${propSum(P,'other').toLocaleString()}원</b> /월\` + (dirty ? ' &nbsp;<b style="color:#fbbf24">· 저장 전</b>' : '');
   updateSaveBar();
 }
 
@@ -1989,9 +1975,9 @@ function loadData() {
     S.propDraft = null; S.pend = {};
     if (d.properties) S.properties = d.properties.map(p=>({
       type:'office', ...p,
-      monthly_rent: mig(parseInt(p.monthly_rent)||0),
+      monthly_rent: mig(parseInt(p.monthly_rent)||0) + mig(parseInt(p.maintenance)||0), // 관리비는 월세에 합산
       deposit: mig(parseInt(p.deposit)||0),
-      maintenance: mig(parseInt(p.maintenance)||0)
+      maintenance: 0
     }));
     if (d.viewYear) S.viewYear = d.viewYear;
     if (d.yearData) { S.yearData = Object.assign({}, S.yearData, d.yearData); }
