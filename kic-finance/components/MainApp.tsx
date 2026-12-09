@@ -1,5 +1,5 @@
 'use client'
-// build: 20261209-v46-learnfix
+// build: 20261209-v47-blank2
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -1483,7 +1483,7 @@ function extractTx(rows) {
   { const cnt={}; txList.forEach(function(t){ if(t.sp&&t.out>0){ const k=t.person+'|'+t.month+'|'+t.dayKey; cnt[k]=(cnt[k]||0)+1; } });
     txList.forEach(function(t){ if(!t.spAuto) return;
       const n=salaryDays(t.person).indexOf(t.dayKey)>=0?cnt[t.person+'|'+t.month+'|'+t.dayKey]:0;
-      if(n>=2){ const mx=Math.max.apply(null,txList.filter(u=>u.sp&&u.out>0&&u.person===t.person&&u.month===t.month&&u.dayKey===t.dayKey).map(u=>u.out)); t.cat=t.out===mx?'salary':'advance'; t.blank=false; t.ask=false; return; } // 2건 이상: 가장 큰 금액을 급여, 나머지는 가수금으로 판단
+      if(n>=2){ t.cat='advance'; t.blank=true; if(t.ask) t.sug='advance'; return; } // 월급날 2건 이상: 빈칸으로 두고 확인 요청
       t.cat=n===1?'salary':'advance'; t.blank=false; t.ask=false; }); }
   // 월말 결산 잔고 = 그 달 마지막 거래일의 마지막 거래 후 잔액
   // (파일이 최신순이면 같은 날 안에서는 맨 위 행이 마지막 거래)
