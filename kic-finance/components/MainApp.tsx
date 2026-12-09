@@ -1,7 +1,7 @@
 'use client'
-// build: 20261209-v10-extras-upload
+// build: 20261209-v11-server-sync
 import { useEffect, useRef, useState } from 'react'
-import { Profile } from '@/lib/supabase'
+import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
 
 interface Props {
@@ -13,6 +13,11 @@ export default function MainApp({ profile, onLogout }: Props) {
   const [activeTab, setActiveTab] = useState<'finance' | 'admin'>('finance')
   const iframeRef = useRef<HTMLIFrameElement>(null)
   const isAdmin = profile.role === 'admin' || profile.role === 'master'
+  const canWrite = profile.role !== 'viewer'
+  const [ready, setReady] = useState(false)
+  const lastPushed = useRef('')
+  const lastUpdated = useRef<string | null>(null)
+  const conflict = useRef(false)
 
   // 아티팩트 HTML 그대로 (로그인 연동: nav 우측에 사용자명+로그아웃만 추가)
   const financeHtml = `<!DOCTYPE html>
@@ -219,7 +224,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
   <div class="nav-tab" onclick="showTab('upload',this)">📂 실적 업로드</div>
   <div class="nav-tab" onclick="showTab('analysis',this)">🎯 분석</div>
   <div style="margin-left:auto;display:flex;align-items:center;gap:10px;padding:0 4px">
-    <span id="nav-user" style="font-size:11px;color:#64748b"></span>
+    <span id="sync-status" style="font-size:10px;color:#64748b;margin-right:8px"></span><span id="nav-user" style="font-size:11px;color:#64748b"></span>
     <button onclick="window.parent.postMessage({type:'logout'},'*')" style="padding:5px 12px;background:#1e2135;border:1px solid #3d4166;border-radius:5px;color:#94a3b8;font-size:11px;cursor:pointer">로그아웃</button>
   </div>
 </div>
@@ -1900,6 +1905,7 @@ function gradeSnap() {
 function saveGrades() {
   try { localStorage.setItem(GRADE_KEY, JSON.stringify({ at: Date.now(), data: gradeSnap() })); } catch(e) {}
   updateSaveStatus(true);
+  pushServer(true);
 }
 function applySavedGrades() {
   try {
@@ -2099,6 +2105,13 @@ function saveData() {
       monthEndBalances: S.monthEndBalances,
     }));
   } catch(e) {}
+  pushServer(false);
+}
+let _pushT;
+function pushServer(now) {
+  clearTimeout(_pushT);
+  const go = function() { try { parent.postMessage({ type: 'persist', data: localStorage.getItem(SAVE_KEY), grades: localStorage.getItem(GRADE_KEY) }, '*'); } catch(e) {} };
+  if (now) go(); else _pushT = setTimeout(go, 1500);
 }
 
 function loadData() {
@@ -2182,6 +2195,10 @@ renderEventList();
 if (S.transactions.length > 0) { renderUncatPanel(); }
 updateYearUI();
 window.addEventListener('message', function(e) {
+  if (e.data && e.data.type === 'syncStatus') {
+    const s = document.getElementById('sync-status');
+    if (s) { s.textContent = e.data.text || ''; s.style.color = e.data.ok === false ? '#f87171' : '#64748b'; }
+  }
   if (e.data && e.data.type === 'setUser') {
     const el = document.getElementById('nav-user');
     if (el) el.textContent = e.data.username ? e.data.username + ' 님' : '';
@@ -2192,15 +2209,68 @@ window.addEventListener('message', function(e) {
 </html>
 `
 
+  const say = (text: string, ok = true) => {
+    iframeRef.current?.contentWindow?.postMessage({ type: 'syncStatus', text, ok }, '*')
+  }
+
+  // 서버에 저장된 최신 데이터를 먼저 불러온 뒤 화면을 시작
   useEffect(() => {
-    const handleMessage = (e: MessageEvent) => {
+    let cancelled = false
+    ;(async () => {
+      try {
+        const { data } = await supabase.from('kic_app_state').select('value,updated_at').eq('key', 'luca_state').maybeSingle()
+        if (data?.value) {
+          const v: any = data.value
+          if (v.data) localStorage.setItem('luca_data_v2', v.data)
+          if (v.grades) localStorage.setItem('luca_saved_grades_v1', v.grades)
+          else localStorage.removeItem('luca_saved_grades_v1')
+          lastPushed.current = (v.data || '') + '|' + (v.grades || '')
+          lastUpdated.current = data.updated_at
+        }
+      } catch (e) { /* 서버 연결 실패 시 이 브라우저의 저장값으로 시작 */ }
+      if (!cancelled) setReady(true)
+    })()
+    return () => { cancelled = true }
+  }, [])
+
+  useEffect(() => {
+    const handleMessage = async (e: MessageEvent) => {
       if (e.data?.type === 'logout') onLogout()
+      if (e.data?.type === 'persist') {
+        if (!canWrite) { say('읽기 전용'); return }
+        if (conflict.current || !e.data.data) return
+        const sig = e.data.data + '|' + (e.data.grades || '')
+        if (sig === lastPushed.current) return
+        const value = { data: e.data.data, grades: e.data.grades || null }
+        const now = new Date().toISOString()
+        try {
+          let ok = false
+          if (lastUpdated.current === null) {
+            const { error } = await supabase.from('kic_app_state').insert({ key: 'luca_state', value, updated_at: now, updated_by: profile.id })
+            if (error) { conflict.current = true; say('⚠ 다른 곳에서 먼저 저장됨 — 새로고침(F5) 필요', false); return }
+            ok = true
+          } else {
+            const { data: rows, error } = await supabase.from('kic_app_state').update({ value, updated_at: now, updated_by: profile.id })
+              .eq('key', 'luca_state').eq('updated_at', lastUpdated.current).select('updated_at')
+            if (error) { say('⚠ 서버 저장 실패', false); return }
+            if (!rows || rows.length === 0) { conflict.current = true; say('⚠ 다른 곳에서 먼저 수정됨 — 새로고침(F5) 필요', false); return }
+            ok = true
+          }
+          if (ok) {
+            lastUpdated.current = now
+            lastPushed.current = sig
+            const t = new Date()
+            say('☁ 서버 저장됨 ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0'))
+          }
+        } catch (err) { say('⚠ 서버 저장 실패', false) }
+      }
     }
     window.addEventListener('message', handleMessage)
     return () => window.removeEventListener('message', handleMessage)
-  }, [onLogout])
+  }, [onLogout, canWrite, profile.id])
 
   useEffect(() => {
+    if (!ready) return
     const iframe = iframeRef.current
     if (!iframe) return
     const doc = iframe.contentDocument || iframe.contentWindow?.document
@@ -2211,8 +2281,9 @@ window.addEventListener('message', function(e) {
     // 사용자명 전달
     setTimeout(() => {
       iframe.contentWindow?.postMessage({ type: 'setUser', username: profile.username }, '*')
+      if (!canWrite) iframe.contentWindow?.postMessage({ type: 'syncStatus', text: '읽기 전용', ok: true }, '*')
     }, 500)
-  }, [financeHtml, profile.username])
+  }, [financeHtml, profile.username, ready, canWrite])
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', background: '#0f1117' }}>
