@@ -1,5 +1,5 @@
 'use client'
-// build: 20261210-v65-dates
+// build: 20261210-v66-recols
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -440,9 +440,8 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
     </div>
     <div class="cost-card" style="flex:1.6 1 560px;min-width:0;margin:0">
       <div class="card-title">🏢 부동산 현황 <span style="font-size:11px;color:#64748b">(월세는 관리비를 합친 금액으로 입력)</span></div>
-      <table style="width:auto;border-collapse:collapse;font-size:12px;margin-bottom:12px">
-        <thead><tr><th id="reh-no" style="background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:center" onclick="sortProps('no')">연번</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">부동산 이름</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:center;border-bottom:1px solid #3d4166">유형</th><th id="reh-start" style="background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:center" onclick="sortProps('start')">계약 기간</th><th id="reh-deposit" style="background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:right" onclick="sortProps('deposit')">보증금 (원)</th><th id="reh-monthly_rent" style="background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:right" onclick="sortProps('monthly_rent')">월세 (원/월, 관리비 포함)</th><th style="background:#252840;color:#94a3b8;padding:7px 3px 7px 14px;text-align:center;border-bottom:1px solid #3d4166">삭제</th>
-        </tr></thead>
+      <table style="width:auto;table-layout:fixed;border-collapse:collapse;font-size:12px;margin-bottom:12px">
+        <thead><tr><thead><tr><th id="reh-no" style="width:44px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:center" onclick="sortProps('no')">연번</th><th style="width:80px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;text-align:center;border-bottom:1px solid #3d4166">유형</th><th id="reh-start" style="width:215px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:center" onclick="sortProps('start')">계약 기간</th><th style="width:130px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">부동산 이름</th><th id="reh-deposit" style="width:115px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:right" onclick="sortProps('deposit')">보증금 (원)</th><th id="reh-monthly_rent" style="width:160px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:right" onclick="sortProps('monthly_rent')">월세 (원/월, 관리비 포함)</th><th style="width:60px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px 7px 14px;text-align:center;border-bottom:1px solid #3d4166">삭제</th></tr></thead>
         <tbody id="re-tbody"></tbody>
       </table>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
@@ -1887,11 +1886,11 @@ function renderRealestate() {
     const typeSelect = \`<select style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:\${typeColors[ptype]};padding:4px 6px;font-size:12px;width:72px" onchange="S.propDraft[\${i}].type=this.value;this.style.color=({office:'#60a5fa',dorm:'#fbbf24',other:'#94a3b8'})[this.value];reTotals()">\${['office','dorm','other'].map(t=>\`<option value="\${t}"\${ptype===t?' selected':''}>\${typeLabels[t]}</option>\`).join('')}</select>\`;
     return \`<tr style="border-bottom:1px solid #1e2135">
       <td style="padding:5px 8px;text-align:center;color:#94a3b8">\${i+1}</td>
-      <td style="padding:5px 3px"><input style="width:120px;\${inp}" value="\${p.name}" onchange="S.propDraft[\${i}].name=this.value;reTotals()"></td>
       <td style="padding:5px 3px;text-align:center">\${typeSelect}</td>
       <td style="padding:5px 3px;white-space:nowrap">\${dateInp(p.start,'width:92px;'+inp,\`S.propDraft[\${i}].start=this.value;reTotals()\`)} ~ \${dateInp(p.end,'width:92px;'+inp,\`S.propDraft[\${i}].end=this.value;reTotals()\`)}</td>
-      <td style="padding:5px 3px;text-align:right">\${numInp(p.deposit,'width:90px;text-align:right;'+inp,'0',\`S.propDraft[\${i}].deposit=parseComma(this.value);reTotals()\`)}</td>
-      <td style="padding:5px 3px;text-align:right">\${numInp(p.monthly_rent,'width:90px;text-align:right;'+inp,'0',\`S.propDraft[\${i}].monthly_rent=parseComma(this.value);reTotals()\`)}</td>
+      <td style="padding:5px 3px"><input style="width:100%;box-sizing:border-box;\${inp}" value="\${p.name}" onchange="S.propDraft[\${i}].name=this.value;reTotals()"></td>
+      <td style="padding:5px 3px;text-align:right">\${numInp(p.deposit,'width:100%;box-sizing:border-box;text-align:right;'+inp,'0',\`S.propDraft[\${i}].deposit=parseComma(this.value);reTotals()\`)}</td>
+      <td style="padding:5px 3px;text-align:right">\${numInp(p.monthly_rent,'width:100%;box-sizing:border-box;text-align:right;'+inp,'0',\`S.propDraft[\${i}].monthly_rent=parseComma(this.value);reTotals()\`)}</td>
       <td style="padding:5px 3px 5px 14px;text-align:center"><button onclick="removeProperty(\${i})" style="background:#7f1d1d;border:1px solid #991b1b;color:#fca5a5;border-radius:5px;padding:3px 10px;font-size:11px;cursor:pointer">삭제</button></td>
     </tr>\`;
   }).join('');
