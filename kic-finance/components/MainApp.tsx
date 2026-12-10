@@ -1,5 +1,5 @@
 'use client'
-// build: 20261210-v63-layout
+// build: 20261210-v64-annual
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -427,14 +427,14 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
         </div>
           </div>
     <div class="cost-card" style="margin:0">
-      <div class="card-title">👥 직원 급여 내역 <span style="font-size:11px;color:#64748b">(입력 즉시 저장 · 합계를 위 '직원 급여'에 적용하려면 오른쪽 버튼)</span></div>
+      <div class="card-title">👥 직원 급여 내역 <span style="font-size:11px;color:#64748b">(연봉 입력 · 합계÷12가 '직원 급여'에 자동 입력됩니다. 위쪽 저장을 눌러 반영)</span></div>
       <table style="width:auto;border-collapse:collapse;font-size:12px;margin-bottom:12px">
-        <thead><tr><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">이름</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">직책/구분</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:right;border-bottom:1px solid #3d4166">월 급여 (원)</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">메모</th><th style="background:#252840;color:#94a3b8;padding:7px 3px 7px 14px;text-align:center;border-bottom:1px solid #3d4166">삭제</th></tr></thead>
+        <thead><tr><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">이름</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">직책/구분</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:right;border-bottom:1px solid #3d4166">연봉 (원)</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">메모</th><th style="background:#252840;color:#94a3b8;padding:7px 3px 7px 14px;text-align:center;border-bottom:1px solid #3d4166">삭제</th></tr></thead>
         <tbody id="staff-tbody"></tbody>
       </table>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:10px;flex-wrap:wrap">
         <div><button onclick="addStaff()" style="padding:7px 16px;background:#3b82f6;color:white;border:none;border-radius:6px;font-size:12px;cursor:pointer">+ 직원 추가</button></div>
-        <div style="display:flex;align-items:center;gap:10px"><span id="staff-total" style="font-size:12px;color:#94a3b8"></span><button onclick="applyStaffTotal()" style="padding:6px 12px;background:#10b981;color:white;border:none;border-radius:6px;font-size:12px;cursor:pointer;font-weight:600">합계를 직원 급여에 적용</button></div>
+        <div style="display:flex;align-items:center;gap:10px"><span id="staff-total" style="font-size:12px;color:#94a3b8"></span></div>
       </div>
     </div>
     </div>
@@ -1858,11 +1858,11 @@ function renderStaff() {
   staffTotal();
 }
 function staffSum(){ return S.staff.reduce((a,x)=>a+(parseInt(x.pay)||0),0); }
-function staffTotal(){ const el=document.getElementById('staff-total'); if(el) el.innerHTML=\`\${S.staff.length}명 │ 월 합계 <b style="color:#60a5fa">\${staffSum().toLocaleString()}원</b>\`; }
-function staffSave(){ staffTotal(); saveData(); }
-function addStaff(){ S.staff.push({name:'',role:'',pay:0,memo:''}); renderStaff(); saveData(); }
-function removeStaff(i){ S.staff.splice(i,1); renderStaff(); saveData(); }
-function applyStaffTotal(){ setCost('salary', staffSum()); renderFixedCost(); }
+function staffTotal(){ const el=document.getElementById('staff-total'); if(el) el.innerHTML=\`\${S.staff.length}명 │ 연봉 합계 <b style="color:#60a5fa">\${staffSum().toLocaleString()}원</b> │ 월 환산(÷12) <b style="color:#34d399">\${Math.round(staffSum()/12).toLocaleString()}원</b>\`; }
+function syncSalary(){ if(!S.staff.length) return; setCost('salary', Math.round(staffSum()/12)); const w=document.getElementById('fc-salary-wrap'); if(w) w.innerHTML=numInp(pv('c','salary'),INP_STYLE,'',\`setCost('salary',parseComma(this.value))\`); }
+function staffSave(){ staffTotal(); saveData(); syncSalary(); }
+function addStaff(){ S.staff.push({name:'',role:'',pay:0,memo:''}); renderStaff(); saveData(); syncSalary(); }
+function removeStaff(i){ S.staff.splice(i,1); renderStaff(); saveData(); syncSalary(); }
 
 function renderRealestate() {
   const tbody = document.getElementById('re-tbody');
