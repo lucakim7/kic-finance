@@ -1,5 +1,5 @@
 'use client'
-// build: 20261210-v61-staff
+// build: 20261210-v62-income
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -389,6 +389,10 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
   <div class="cost-panel">
     <div style="position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;margin-bottom:10px;padding:8px 12px;background:#1a1d2e;border:1px solid #2d3148;border-radius:8px"><button id="fc-save-btn" onclick="saveAll()" style="padding:8px 22px;background:#10b981;color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer">💾 저장</button><span id="fc-save-msg" style="font-size:12px;color:#94a3b8">모든 값이 저장되어 있습니다.</span></div>
     <div style="font-size:11px;color:#64748b;margin-bottom:10px;padding:8px 12px;background:#1a1d2e;border-left:3px solid #60a5fa;border-radius:4px">ℹ／ 이 탭의 수치는 예측용 대략값입니다. 실적 업로드 탭에서 엑셀 데이터를 넣으면 실제 값으로 확정됩니다.</div>
+    <div class="cost-card" style="margin:0 0 16px">
+      <div class="card-title">💵 수입 <span style="font-size:11px;color:#64748b">(학생 1인당 수업료·보증금 — 신규 입학생 수 등 인원은 대시보드에서 입력)</span></div>
+      <div id="income-controls" style="display:flex;gap:24px;flex-wrap:wrap"></div>
+    </div>
     <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">
     <div class="cost-card" style="flex:1 1 400px;min-width:0;margin:0">
       <div class="card-title">💰 항목별 입력</div>
@@ -1275,16 +1279,13 @@ function renderFixedCost() {
       <div class="cost-row"><span style="color:#94a3b8;font-size:12px">외부 기숙사비 <span style="font-size:10px;color:#475569">(부동산 '기숙사' 월세 합계)</span></span>
         <div style="display:flex;align-items:center"><span style="\${DISP_STYLE}">\${dormRentFC.toLocaleString()}</span><span class="cost-unit">원/월</span></div></div>
       <div class="cost-row"><span style="color:#94a3b8;font-size:12px">통학버스비</span>
-        <div style="display:flex;align-items:center">\${numInp(pv('c','bus'),INP_STYLE,'',\`setCost('bus',parseComma(this.value))\`)}<span class="cost-unit">원/월</span></div></div>
-      <div class="cost-row"><span style="color:#94a3b8;font-size:12px">\${S.tuition.deposit.label}</span>
-        <div style="display:flex;align-items:center">\${numInp(pv('t','deposit'),INP_STYLE,'',\`setTuition('deposit',parseComma(this.value))\`)}<span class="cost-unit">\${S.tuition.deposit.unit}</span></div></div>\`;
+        <div style="display:flex;align-items:center">\${numInp(pv('c','bus'),INP_STYLE,'',\`setCost('bus',parseComma(this.value))\`)}<span class="cost-unit">원/월</span></div></div>\`;
   }
+  const icEl=document.getElementById('income-controls');
+  if(icEl) icEl.innerHTML = [['annual_fee','연간 수업료 (1인당)'],['half_fee','졸업반 반년 수업료 (1인당)'],['deposit','보증금 (1인당)']].map(([k,l])=>
+    \`<div class="cost-row" style="min-width:340px;flex:1 1 340px"><span style="color:#94a3b8;font-size:12px">\${l}</span><div style="display:flex;align-items:center">\${numInp(pv('t',k),INP_STYLE,'',\`setTuition('\${k}',parseComma(this.value))\`)}<span class="cost-unit">\${S.tuition[k].unit}</span></div></div>\`).join('');
   renderRealestate(); renderStaff();
 }
-
-
-
-
 
 function kwText(v) { return Array.isArray(v) ? v.join(',') : (typeof v === 'string' ? v : (v == null ? '' : String(v))); }
 
