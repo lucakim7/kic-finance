@@ -1,5 +1,5 @@
 'use client'
-// build: 20261210-v66-recols
+// build: 20261210-v67-memo
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -399,7 +399,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
       <div class="card-title">💰 항목별 입력</div>
 <div style="font-size:11px;font-weight:700;color:#60a5fa;margin:12px 0 2px">👤 인건비</div>
         <div class="cost-row">
-          <span style="color:#94a3b8;font-size:12px">직원 급여</span>
+          <span style="color:#94a3b8;font-size:12px">직원 급여 <span style="font-size:10px;color:#475569">(직원 급여 내역이 있으면 이번 달 월 환산액)</span></span>
           <div style="display:flex;align-items:center"><div id="fc-salary-wrap"></div><span class="cost-unit">원/월</span></div>
         </div>
         <div class="cost-row">
@@ -427,9 +427,9 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
         </div>
           </div>
     <div class="cost-card" style="margin:0">
-      <div class="card-title">👥 직원 급여 내역 <span style="font-size:11px;color:#64748b">(연봉 입력 · 합계÷12가 '직원 급여'에 자동 입력됩니다. 위쪽 저장을 눌러 반영)</span></div>
+      <div class="card-title">👥 직원 급여 내역 <span style="font-size:11px;color:#64748b">(연봉 입력 · 월 환산액(÷12)이 위 '직원 급여'에 자동 반영됩니다)</span></div>
       <table style="width:auto;border-collapse:collapse;font-size:12px;margin-bottom:12px">
-        <thead><tr><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">이름</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">직책/구분</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:center;border-bottom:1px solid #3d4166">업무 기간 (시작~종료)</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:right;border-bottom:1px solid #3d4166">연봉 (원)</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">메모</th><th style="background:#252840;color:#94a3b8;padding:7px 3px 7px 14px;text-align:center;border-bottom:1px solid #3d4166">삭제</th></tr></thead>
+        <thead><tr><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">이름</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">직책/구분</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:center;border-bottom:1px solid #3d4166">업무 기간 (시작~종료)</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:right;border-bottom:1px solid #3d4166">연봉 (원)</th><th style="background:#252840;color:#94a3b8;padding:7px 3px 7px 14px;text-align:center;border-bottom:1px solid #3d4166">삭제</th></tr></thead>
         <tbody id="staff-tbody"></tbody>
       </table>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:10px;flex-wrap:wrap">
@@ -441,7 +441,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
     <div class="cost-card" style="flex:1.6 1 560px;min-width:0;margin:0">
       <div class="card-title">🏢 부동산 현황 <span style="font-size:11px;color:#64748b">(월세는 관리비를 합친 금액으로 입력)</span></div>
       <table style="width:auto;table-layout:fixed;border-collapse:collapse;font-size:12px;margin-bottom:12px">
-        <thead><tr><thead><tr><th id="reh-no" style="width:44px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:center" onclick="sortProps('no')">연번</th><th style="width:80px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;text-align:center;border-bottom:1px solid #3d4166">유형</th><th id="reh-start" style="width:215px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:center" onclick="sortProps('start')">계약 기간</th><th style="width:130px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">부동산 이름</th><th id="reh-deposit" style="width:115px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:right" onclick="sortProps('deposit')">보증금 (원)</th><th id="reh-monthly_rent" style="width:160px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:right" onclick="sortProps('monthly_rent')">월세 (원/월, 관리비 포함)</th><th style="width:60px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px 7px 14px;text-align:center;border-bottom:1px solid #3d4166">삭제</th></tr></thead>
+        <thead><tr><th id="reh-no" style="width:44px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:center" onclick="sortProps('no')">연번</th><th style="width:72px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;text-align:center;border-bottom:1px solid #3d4166">유형</th><th id="reh-start" style="width:190px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:center" onclick="sortProps('start')">계약 기간</th><th style="width:100px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">부동산 이름</th><th id="reh-deposit" style="width:105px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:right" onclick="sortProps('deposit')">보증금 (원)</th><th id="reh-monthly_rent" style="width:130px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:right" onclick="sortProps('monthly_rent')">월세 (원/월)</th><th style="width:140px;background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">메모</th><th style="width:50px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px 7px 14px;text-align:center;border-bottom:1px solid #3d4166">삭제</th></tr></thead>
         <tbody id="re-tbody"></tbody>
       </table>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
@@ -1271,7 +1271,7 @@ function renderExtraList() {
 function renderFixedCost() {
   ['salary','teacher','tax','misc','car'].forEach(k=>{
     const el=document.getElementById('fc-'+k+'-wrap');
-    if(el) el.innerHTML=numInp(pv('c',k), INP_STYLE,'',\`setCost('\${k}',parseComma(this.value))\`);
+    if(el) el.innerHTML= k==='salary' ? salaryCell() : numInp(pv('c',k), INP_STYLE,'',\`setCost('\${k}',parseComma(this.value))\`);
   });
   const dormRentFC = propSum(S.properties,'dorm');
   const officeTotalFC = propSum(S.properties,'office');
@@ -1863,15 +1863,16 @@ function renderStaff() {
     <td style="padding:5px 3px"><input style="width:90px;\${inp}" value="\${x.role||''}" onchange="S.staff[\${i}].role=this.value;staffSave()"></td>
     <td style="padding:5px 3px;white-space:nowrap">\${dateInp(x.start,'width:92px;'+inp,\`S.staff[\${i}].start=this.value;staffSave()\`)} ~ \${dateInp(x.end,'width:92px;'+inp,\`S.staff[\${i}].end=this.value;staffSave()\`)}</td>
     <td style="padding:5px 3px;text-align:right">\${numInp(x.pay,'width:100px;text-align:right;'+inp,'0',\`S.staff[\${i}].pay=parseComma(this.value);staffSave()\`)}</td>
-    <td style="padding:5px 3px"><input style="width:110px;\${inp}" value="\${x.memo||''}" onchange="S.staff[\${i}].memo=this.value;staffSave()"></td>
     <td style="padding:5px 3px 5px 14px;text-align:center"><button onclick="removeStaff(\${i})" style="background:#7f1d1d;border:1px solid #991b1b;color:#fca5a5;border-radius:5px;padding:3px 10px;font-size:11px;cursor:pointer">삭제</button></td></tr>\`).join('');
   staffTotal();
 }
 function staffSum(){ return S.staff.reduce((a,x)=>a+(parseInt(x.pay)||0),0); }
 function staffTotal(){ const el=document.getElementById('staff-total'); if(el) el.innerHTML=\`\${S.staff.length}명 │ 연봉 합계 <b style="color:#60a5fa">\${staffSum().toLocaleString()}원</b> │ 월 환산(÷12) <b style="color:#34d399">\${Math.round(staffSum()/12).toLocaleString()}원</b>\`; }
-function syncSalary(){ if(!S.staff.length) return; setCost('salary', Math.round(staffSum()/12)); const w=document.getElementById('fc-salary-wrap'); if(w) w.innerHTML=numInp(pv('c','salary'),INP_STYLE,'',\`setCost('salary',parseComma(this.value))\`); }
+function salaryCell(){ if(!S.staff.length) return numInp(pv('c','salary'),INP_STYLE,'',\`setCost('salary',parseComma(this.value))\`);
+  const d=new Date(); return \`<span style="width:110px;background:#1a1d2e;border:1px solid #2d3148;border-radius:6px;color:#94a3b8;padding:5px 8px;text-align:right;font-size:13px;display:inline-block">\${salaryAt(d.getFullYear(),d.getMonth()+1).toLocaleString()}</span>\`; }
+function syncSalary(){ const w=document.getElementById('fc-salary-wrap'); if(w) w.innerHTML=salaryCell(); }
 function staffSave(){ staffTotal(); saveData(); syncSalary(); }
-function addStaff(){ S.staff.push({name:'',role:'',start:'',end:'',pay:0,memo:''}); renderStaff(); saveData(); syncSalary(); }
+function addStaff(){ S.staff.push({name:'',role:'',start:'',end:'',pay:0}); renderStaff(); saveData(); syncSalary(); }
 function removeStaff(i){ S.staff.splice(i,1); renderStaff(); saveData(); syncSalary(); }
 
 function renderRealestate() {
@@ -1891,6 +1892,7 @@ function renderRealestate() {
       <td style="padding:5px 3px"><input style="width:100%;box-sizing:border-box;\${inp}" value="\${p.name}" onchange="S.propDraft[\${i}].name=this.value;reTotals()"></td>
       <td style="padding:5px 3px;text-align:right">\${numInp(p.deposit,'width:100%;box-sizing:border-box;text-align:right;'+inp,'0',\`S.propDraft[\${i}].deposit=parseComma(this.value);reTotals()\`)}</td>
       <td style="padding:5px 3px;text-align:right">\${numInp(p.monthly_rent,'width:100%;box-sizing:border-box;text-align:right;'+inp,'0',\`S.propDraft[\${i}].monthly_rent=parseComma(this.value);reTotals()\`)}</td>
+      <td style="padding:5px 3px"><input style="width:100%;box-sizing:border-box;\${inp}" value="\${p.memo||''}" onchange="S.propDraft[\${i}].memo=this.value;reTotals()"></td>
       <td style="padding:5px 3px 5px 14px;text-align:center"><button onclick="removeProperty(\${i})" style="background:#7f1d1d;border:1px solid #991b1b;color:#fca5a5;border-radius:5px;padding:3px 10px;font-size:11px;cursor:pointer">삭제</button></td>
     </tr>\`;
   }).join('');
@@ -1924,7 +1926,7 @@ function reTotals() {
 
 function addProperty() {
   renderRealestate();
-  S.propDraft.push({name:'', type:'office', start:'', end:'', deposit:0, monthly_rent:0, maintenance:0});
+  S.propDraft.push({name:'', type:'office', start:'', end:'', memo:'', deposit:0, monthly_rent:0, maintenance:0});
   renderRealestate();
 }
 function removeProperty(i) {
