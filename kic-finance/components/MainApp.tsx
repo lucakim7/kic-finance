@@ -1,5 +1,5 @@
 'use client'
-// build: 20261210-v64-annual
+// build: 20261210-v65-dates
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -429,7 +429,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
     <div class="cost-card" style="margin:0">
       <div class="card-title">👥 직원 급여 내역 <span style="font-size:11px;color:#64748b">(연봉 입력 · 합계÷12가 '직원 급여'에 자동 입력됩니다. 위쪽 저장을 눌러 반영)</span></div>
       <table style="width:auto;border-collapse:collapse;font-size:12px;margin-bottom:12px">
-        <thead><tr><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">이름</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">직책/구분</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:right;border-bottom:1px solid #3d4166">연봉 (원)</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">메모</th><th style="background:#252840;color:#94a3b8;padding:7px 3px 7px 14px;text-align:center;border-bottom:1px solid #3d4166">삭제</th></tr></thead>
+        <thead><tr><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">이름</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">직책/구분</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:center;border-bottom:1px solid #3d4166">업무 기간 (시작~종료)</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:right;border-bottom:1px solid #3d4166">연봉 (원)</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">메모</th><th style="background:#252840;color:#94a3b8;padding:7px 3px 7px 14px;text-align:center;border-bottom:1px solid #3d4166">삭제</th></tr></thead>
         <tbody id="staff-tbody"></tbody>
       </table>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:10px;flex-wrap:wrap">
@@ -441,7 +441,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
     <div class="cost-card" style="flex:1.6 1 560px;min-width:0;margin:0">
       <div class="card-title">🏢 부동산 현황 <span style="font-size:11px;color:#64748b">(월세는 관리비를 합친 금액으로 입력)</span></div>
       <table style="width:auto;border-collapse:collapse;font-size:12px;margin-bottom:12px">
-        <thead><tr><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">부동산 이름</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:center;border-bottom:1px solid #3d4166">유형</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:center;border-bottom:1px solid #3d4166">계약 기간</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:right;border-bottom:1px solid #3d4166">보증금 (원)</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:right;border-bottom:1px solid #3d4166">월세 (원/월, 관리비 포함)</th><th style="background:#252840;color:#94a3b8;padding:7px 3px 7px 14px;text-align:center;border-bottom:1px solid #3d4166">삭제</th>
+        <thead><tr><th id="reh-no" style="background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:center" onclick="sortProps('no')">연번</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">부동산 이름</th><th style="background:#252840;color:#94a3b8;padding:7px 3px;text-align:center;border-bottom:1px solid #3d4166">유형</th><th id="reh-start" style="background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:center" onclick="sortProps('start')">계약 기간</th><th id="reh-deposit" style="background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:right" onclick="sortProps('deposit')">보증금 (원)</th><th id="reh-monthly_rent" style="background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:right" onclick="sortProps('monthly_rent')">월세 (원/월, 관리비 포함)</th><th style="background:#252840;color:#94a3b8;padding:7px 3px 7px 14px;text-align:center;border-bottom:1px solid #3d4166">삭제</th>
         </tr></thead>
         <tbody id="re-tbody"></tbody>
       </table>
@@ -533,7 +533,14 @@ function bakedActual() { return {
     12:{income:0,ann:0,dep:0,short:0,other:0,salary:15000000,tax:4000000,promo:0,teacher:4608990,office:12928443,dorm:13938930,tuition:0,dormfee:0,meals:3900000,event:0,bus:1760000,card:0,car:3000000,misc:3500000,refund:0,advance:4000000,total_exp:66636363,bal:125227918},
 }; }
 const propAmt = p => (parseInt(p.monthly_rent)||0) + (parseInt(p.maintenance)||0); // 월세+관리비 합계
-const propSum = (list, type) => list.filter(p => !type || (p.type||'office') === type).reduce((s,p)=>s+propAmt(p),0);
+const ymOf = v => { const m=/^(\\d{4})-(\\d{2})/.exec(v||''); return m && +m[2]>=1 && +m[2]<=12 ? (+m[1])*12+(+m[2]) : null; };
+const activeYM = (o, y, m) => { const a=ymOf(o.start), b=ymOf(o.end), c=y*12+m; return (a==null||c>=a) && (b==null||c<b); };
+const propSum = (list, type, y, m) => list.filter(p => (!type || (p.type||'office') === type) && (y==null || activeYM(p,y,m))).reduce((s,p)=>s+propAmt(p),0);
+const staffMonthly = (y, m) => S.staff.filter(x => activeYM(x,y,m)).reduce((a,x)=>a+(parseInt(x.pay)||0),0)/12;
+const salaryAt = (y, m) => S.staff.length ? Math.round(staffMonthly(y,m)) : S.costs.salary.val;
+const evList = () => S.events.concat(S.properties.flatMap(p => { const o=[]; const a=ymOf(p.start), b=ymOf(p.end), d=parseInt(p.deposit)||0; if(!d) return o;
+  if(a!=null) o.push({year:Math.floor((a-1)/12), month:(a-1)%12+1, type:'rent_start', description:'', effects:{name:p.name||'물건', deposit:d, monthly:0}});
+  if(b!=null) o.push({year:Math.floor((b-1)/12), month:(b-1)%12+1, type:'rent_end', description:'', effects:{name:p.name||'물건', deposit:d, monthly:0}}); return o; }));
 const S = {
   startBalance: 235523832,
   viewYear: THIS_YEAR,
@@ -656,7 +663,7 @@ function renderEventList() { renderExtraList(); }
 const isSettledYM = (y, m) => y === 2026 && !!S.settledMonths[m];
 function getEventEffects(year, month) {
   if (isSettledYM(year, month)) return { incomeBonus: 0, expenseBonus: 0, rentDelta: 0 };
-  const evs = S.events.filter(ev => ev.year === year && ev.month === month);
+  const evs = evList().filter(ev => ev.year === year && ev.month === month);
   let incomeBonus = 0, expenseBonus = 0, rentDelta = 0;
   evs.forEach(ev => {
     if (ev.type === 'income') incomeBonus += ev.effects.amount || 0;
@@ -669,7 +676,7 @@ function getEventEffects(year, month) {
 
 function getRentAdjustment(year, upToMonth) {
   let delta = 0;
-  S.events.forEach(ev => {
+  evList().forEach(ev => {
     if (ev.year !== year || ev.month > upToMonth || isSettledYM(year, ev.month)) return;
     if (ev.type === 'rent_end') delta -= ev.effects.monthly || 0;
     if (ev.type === 'rent_start') delta += ev.effects.monthly || 0;
@@ -702,9 +709,9 @@ function calc() {
   }
   function getFixedCost(m) {
     const hasT=(m>=3&&m<=7)||(m>=9&&m<=12);
-    const totalRent = propSum(S.properties);
+    const totalRent = propSum(S.properties,null,S.viewYear,m);
     const rentAdj = getRentAdjustment(S.viewYear, m);
-    return c.salary.val+c.bus.val+c.car.val+c.tax.val+(totalRent+rentAdj)+c.misc.val+(hasT?c.teacher.val:0);
+    return salaryAt(S.viewYear,m)+c.bus.val+c.car.val+c.tax.val+(totalRent+rentAdj)+c.misc.val+(hasT?c.teacher.val:0);
   }
 
   const detectedMonths = Object.keys(S.monthEndBalances||{}).map(Number).filter(m=>m>0);
@@ -744,9 +751,9 @@ function calc() {
       const extraInc = ensureEIA(m).reduce((s,x)=>s+(x.amount||0),0);
       rowInc=inc.total + rowEventInc + extraInc; rowDep=inc.dep; rowAnn=inc.ann;
       const rentAdj = getRentAdjustment(S.viewYear, m);
-      const officeRentCalc = propSum(S.properties,'office');
-      const dormRentCalc = propSum(S.properties,'dorm');
-      rowSalary=c.salary.val; rowDorm=dormRentCalc;
+      const officeRentCalc = propSum(S.properties,'office',S.viewYear,m);
+      const dormRentCalc = propSum(S.properties,'dorm',S.viewYear,m);
+      rowSalary=salaryAt(S.viewYear,m); rowDorm=dormRentCalc;
       rowTax=c.tax.val; rowTeacher=hasTeacher?c.teacher.val:0;
       rowOffice=officeRentCalc+rentAdj; rowMeals=0;
       rowTuition=tuition; rowRefund=refund;
@@ -780,7 +787,7 @@ function calc() {
       if (Math.abs(expDiff)>100) alerts.push({type:expDiff>0?'warn':'ok',msg:\`지출 \${expDiff>0?'+':''}\${Math.round(expDiff/10)/10}백만\`});
     }
 
-    const monthEvents = S.events.filter(ev => ev.year === S.viewYear && ev.month === m && !isSettledYM(ev.year, m));
+    const monthEvents = evList().filter(ev => ev.year === S.viewYear && ev.month === m && !isSettledYM(ev.year, m));
 
     const rowObj = ({ m, isActual:!!ad, isSettled, bal, net:rowNet,
       dep:rowDep, ann:rowAnn, short:rowShort, other:rowOther, totalInc:rowInc,
@@ -976,7 +983,7 @@ function renderDashboard(r) {
     // 변동사항(이벤트)은 개별 내역으로, 나머지 금액은 예상 수입/예상 지출로 합산
     const vi = [], ve = [], ci = [], ce = [];
     if (!row.isActual || isSettledYM(S.viewYear, m)) {
-      S.events.forEach(ev => {
+      evList().forEach(ev => {
         if (ev.year !== S.viewYear) return;
         const e = ev.effects || {};
         const nm = ev.description || e.name || '물건';
@@ -1846,12 +1853,16 @@ function saveAll(){
 }
 
 
+function dateInp(v, style, code) { return \`<input type="text" inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD" style="\${style}" value="\${v||''}" oninput="maskDate(event)" onchange="\${code}">\`; }
+function maskDate(e) { const el=e.target, d=el.value.replace(/\\D/g,'').slice(0,8); let o=d.slice(0,4); if(d.length>4) o+='-'+d.slice(4,6); if(d.length>6) o+='-'+d.slice(6,8);
+  if(e.inputType && e.inputType.startsWith('insert') && (d.length===4||d.length===6)) o+='-'; el.value=o; }
 function renderStaff() {
   const tb = document.getElementById('staff-tbody'); if (!tb) return;
   const inp = 'background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:4px 6px;font-size:12px';
   tb.innerHTML = S.staff.map((x,i)=>\`<tr style="border-bottom:1px solid #1e2135">
     <td style="padding:5px 3px"><input style="width:80px;\${inp}" value="\${x.name||''}" onchange="S.staff[\${i}].name=this.value;staffSave()"></td>
     <td style="padding:5px 3px"><input style="width:90px;\${inp}" value="\${x.role||''}" onchange="S.staff[\${i}].role=this.value;staffSave()"></td>
+    <td style="padding:5px 3px;white-space:nowrap">\${dateInp(x.start,'width:92px;'+inp,\`S.staff[\${i}].start=this.value;staffSave()\`)} ~ \${dateInp(x.end,'width:92px;'+inp,\`S.staff[\${i}].end=this.value;staffSave()\`)}</td>
     <td style="padding:5px 3px;text-align:right">\${numInp(x.pay,'width:100px;text-align:right;'+inp,'0',\`S.staff[\${i}].pay=parseComma(this.value);staffSave()\`)}</td>
     <td style="padding:5px 3px"><input style="width:110px;\${inp}" value="\${x.memo||''}" onchange="S.staff[\${i}].memo=this.value;staffSave()"></td>
     <td style="padding:5px 3px 5px 14px;text-align:center"><button onclick="removeStaff(\${i})" style="background:#7f1d1d;border:1px solid #991b1b;color:#fca5a5;border-radius:5px;padding:3px 10px;font-size:11px;cursor:pointer">삭제</button></td></tr>\`).join('');
@@ -1861,7 +1872,7 @@ function staffSum(){ return S.staff.reduce((a,x)=>a+(parseInt(x.pay)||0),0); }
 function staffTotal(){ const el=document.getElementById('staff-total'); if(el) el.innerHTML=\`\${S.staff.length}명 │ 연봉 합계 <b style="color:#60a5fa">\${staffSum().toLocaleString()}원</b> │ 월 환산(÷12) <b style="color:#34d399">\${Math.round(staffSum()/12).toLocaleString()}원</b>\`; }
 function syncSalary(){ if(!S.staff.length) return; setCost('salary', Math.round(staffSum()/12)); const w=document.getElementById('fc-salary-wrap'); if(w) w.innerHTML=numInp(pv('c','salary'),INP_STYLE,'',\`setCost('salary',parseComma(this.value))\`); }
 function staffSave(){ staffTotal(); saveData(); syncSalary(); }
-function addStaff(){ S.staff.push({name:'',role:'',pay:0,memo:''}); renderStaff(); saveData(); syncSalary(); }
+function addStaff(){ S.staff.push({name:'',role:'',start:'',end:'',pay:0,memo:''}); renderStaff(); saveData(); syncSalary(); }
 function removeStaff(i){ S.staff.splice(i,1); renderStaff(); saveData(); syncSalary(); }
 
 function renderRealestate() {
@@ -1875,15 +1886,32 @@ function renderRealestate() {
     const ptype = p.type||'office';
     const typeSelect = \`<select style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:\${typeColors[ptype]};padding:4px 6px;font-size:12px;width:72px" onchange="S.propDraft[\${i}].type=this.value;this.style.color=({office:'#60a5fa',dorm:'#fbbf24',other:'#94a3b8'})[this.value];reTotals()">\${['office','dorm','other'].map(t=>\`<option value="\${t}"\${ptype===t?' selected':''}>\${typeLabels[t]}</option>\`).join('')}</select>\`;
     return \`<tr style="border-bottom:1px solid #1e2135">
+      <td style="padding:5px 8px;text-align:center;color:#94a3b8">\${i+1}</td>
       <td style="padding:5px 3px"><input style="width:120px;\${inp}" value="\${p.name}" onchange="S.propDraft[\${i}].name=this.value;reTotals()"></td>
       <td style="padding:5px 3px;text-align:center">\${typeSelect}</td>
-      <td style="padding:5px 3px;white-space:nowrap"><input type="date" style="width:118px;\${inp}" value="\${p.start||''}" onchange="S.propDraft[\${i}].start=this.value;reTotals()"> ~ <input type="date" style="width:118px;\${inp}" value="\${p.end||''}" onchange="S.propDraft[\${i}].end=this.value;reTotals()"></td>
+      <td style="padding:5px 3px;white-space:nowrap">\${dateInp(p.start,'width:92px;'+inp,\`S.propDraft[\${i}].start=this.value;reTotals()\`)} ~ \${dateInp(p.end,'width:92px;'+inp,\`S.propDraft[\${i}].end=this.value;reTotals()\`)}</td>
       <td style="padding:5px 3px;text-align:right">\${numInp(p.deposit,'width:90px;text-align:right;'+inp,'0',\`S.propDraft[\${i}].deposit=parseComma(this.value);reTotals()\`)}</td>
       <td style="padding:5px 3px;text-align:right">\${numInp(p.monthly_rent,'width:90px;text-align:right;'+inp,'0',\`S.propDraft[\${i}].monthly_rent=parseComma(this.value);reTotals()\`)}</td>
       <td style="padding:5px 3px 5px 14px;text-align:center"><button onclick="removeProperty(\${i})" style="background:#7f1d1d;border:1px solid #991b1b;color:#fca5a5;border-radius:5px;padding:3px 10px;font-size:11px;cursor:pointer">삭제</button></td>
     </tr>\`;
   }).join('');
   reTotals();
+}
+function sortProps(key) {
+  const st = S.reSort || (S.reSort = {key:'', dir:'desc'});
+  st.dir = (st.key === key && st.dir === 'desc') ? 'asc' : 'desc'; st.key = key;
+  const P = S.propDraft || (S.propDraft = JSON.parse(JSON.stringify(S.properties)));
+  const clean = JSON.stringify(P) === JSON.stringify(S.properties);
+  const sg = st.dir === 'desc' ? -1 : 1;
+  const val = (p, i) => key==='no' ? i : key==='start' ? (ymOf(p.start)==null ? null : ymOf(p.start)*100+(+(p.start||'').slice(8,10)||0)) : (parseInt(p[key])||0);
+  const arr = P.map((p,i)=>({p,i,v:val(p,i)}));
+  arr.sort((a,b)=> a.v==null ? (b.v==null?0:1) : b.v==null ? -1 : sg*(a.v-b.v) || a.i-b.i);
+  S.propDraft = arr.map(x=>x.p);
+  if (clean) S.properties = JSON.parse(JSON.stringify(S.propDraft));
+  renderRealestate(); sortMark();
+}
+function sortMark() {
+  const st = S.reSort; ['no','start','deposit','monthly_rent'].forEach(k=>{ const el=document.getElementById('reh-'+k); if(!el) return; el.textContent = el.textContent.replace(/ [▼▲]$/,'') + (st && st.key===k ? (st.dir==='desc'?' ▼':' ▲') : ''); });
 }
 function reTotals() {
   const P = S.propDraft; if (!P) return;
