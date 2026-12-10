@@ -1,5 +1,5 @@
 'use client'
-// build: 20261210-v67-memo
+// build: 20261210-v68-halffee
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -392,7 +392,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
     <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">
     <div style="flex:1 1 400px;min-width:0;display:flex;flex-direction:column;gap:16px">
     <div class="cost-card" style="margin:0">
-      <div class="card-title">💵 수입 <span style="font-size:11px;color:#64748b">(학생 1인당 수업료·보증금 — 신규 입학생 수 등 인원은 대시보드에서 입력)</span></div>
+      <div class="card-title">💵 수입 <span style="font-size:11px;color:#64748b">(학생 1인당 연간 수업료·보증금 (졸업반 반년 수업료는 연간 ÷ 2로 자동 계산) — 신규 입학생 수 등 인원은 대시보드에서 입력)</span></div>
       <div id="income-controls" style="display:flex;flex-direction:column"></div>
     </div>
     <div class="cost-card" style="margin:0">
@@ -692,7 +692,7 @@ function calc() {
   function getIncome(m) {
     let dep=0, ann=0;
     if (m===1) { dep+=t.deposit.val*s.new_mar.val; ann+=t.annual_fee.val*s.new_mar.val; }
-    if (m===6) { ann+=t.annual_fee.val*g2s; ann+=t.half_fee.val*g3s; }
+    if (m===6) { ann+=t.annual_fee.val*g2s; ann+=Math.round(t.annual_fee.val/2)*g3s; }
     if (m===7) { dep+=t.deposit.val*s.new_sep.val; ann+=t.annual_fee.val*s.new_sep.val; }
     if (m===10){ ann+=t.annual_fee.val*(g3m+g2m+g1m); }
     return {dep, ann, total: dep+ann};
@@ -1092,7 +1092,7 @@ function renderAnalysis(r) {
     • 2학년 3월 \${s.g2_mar.val}명: 10월 연간비 갱신<br>
     • 2학년 9월 \${s.g2_sep.val}명: 6월 연간비 갱신<br>
     • 3학년 3월 \${s.g3_mar.val}명: 10월 연간비(마지막)<br>
-    • 3학년 9월 \${s.g3_sep.val}명: 6월 반년비 \${fmt(S.tuition.half_fee.val)}<br>
+    • 3학년 9월 \${s.g3_sep.val}명: 6월 반년비 \${fmt(Math.round(S.tuition.annual_fee.val/2))}<br>
     • 한국어 강사료: 1·2월, 8월 미발생 / 시작잔고: \${fmt(S.startBalance)}\`;
 }
 
@@ -1290,7 +1290,7 @@ function renderFixedCost() {
         <div style="display:flex;align-items:center">\${numInp(pv('c','bus'),INP_STYLE,'',\`setCost('bus',parseComma(this.value))\`)}<span class="cost-unit">원/월</span></div></div>\`;
   }
   const icEl=document.getElementById('income-controls');
-  if(icEl) icEl.innerHTML = [['annual_fee','연간 수업료 (1인당)'],['half_fee','졸업반 반년 수업료 (1인당)'],['deposit','보증금 (1인당)']].map(([k,l])=>
+  if(icEl) icEl.innerHTML = [['annual_fee','연간 수업료 (1인당)'],['deposit','보증금 (1인당)']].map(([k,l])=>
     \`<div class="cost-row"><span style="color:#94a3b8;font-size:12px">\${l}</span><div style="display:flex;align-items:center">\${numInp(pv('t',k),INP_STYLE,'',\`setTuition('\${k}',parseComma(this.value))\`)}<span class="cost-unit">\${S.tuition[k].unit}</span></div></div>\`).join('');
   renderRealestate(); renderStaff();
 }
