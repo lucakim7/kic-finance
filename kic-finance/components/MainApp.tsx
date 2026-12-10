@@ -1,5 +1,5 @@
 'use client'
-// build: 20261210-v69-name
+// build: 20261210-v70-nocancel
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -538,8 +538,8 @@ const propSum = (list, type, y, m) => list.filter(p => (!type || (p.type||'offic
 const staffMonthly = (y, m) => S.staff.filter(x => activeYM(x,y,m)).reduce((a,x)=>a+(parseInt(x.pay)||0),0)/12;
 const salaryAt = (y, m) => S.staff.length ? Math.round(staffMonthly(y,m)) : S.costs.salary.val;
 const evList = () => S.events.concat(S.properties.flatMap(p => { const o=[]; const a=ymOf(p.start), b=ymOf(p.end), d=parseInt(p.deposit)||0; if(!d) return o;
-  if(a!=null) o.push({year:Math.floor((a-1)/12), month:(a-1)%12+1, type:'rent_start', description:'', effects:{name:p.name||'물건', deposit:d, monthly:0}});
-  if(b!=null) o.push({year:Math.floor((b-1)/12), month:(b-1)%12+1, type:'rent_end', description:'', effects:{name:p.name||'물건', deposit:d, monthly:0}}); return o; }));
+  if(a!=null) o.push({year:Math.floor((a-1)/12), month:(a-1)%12+1, type:'rent_start', v:1, description:'', effects:{name:p.name||'물건', deposit:d, monthly:0}});
+  if(b!=null) o.push({year:Math.floor((b-1)/12), month:(b-1)%12+1, type:'rent_end', v:1, description:'', effects:{name:p.name||'물건', deposit:d, monthly:0}}); return o; }));
 const S = {
   startBalance: 235523832,
   viewYear: THIS_YEAR,
@@ -986,7 +986,7 @@ function renderDashboard(r) {
         if (ev.year !== S.viewYear) return;
         const e = ev.effects || {};
         const nm = ev.description || e.name || '물건';
-        if (ev.month === m && isSettledYM(ev.year, m)) {
+        if (ev.month === m && isSettledYM(ev.year, m) && !ev.v) {
           const ca = ev.effects.amount || ev.effects.deposit || ev.effects.monthly || 0;
           (ev.type === 'income' || ev.type === 'rent_end' ? ci : ce).push(\`<s style="color:#64748b">\${ev.description || nm} \${ca.toLocaleString()}</s> <span style="color:#64748b">취소(정산완료)</span>\`);
         }
