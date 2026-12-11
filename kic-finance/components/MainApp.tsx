@@ -1,5 +1,5 @@
 'use client'
-// build: 20261210-v70-nocancel
+// build: 20261211-v71-plan
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -193,7 +193,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
 .plan-table td:first-child { text-align: center; color: #94a3b8; }
 .plan-table th,.plan-table td{border-left:1px solid #2d3148}
 .plan-table th:first-child,.plan-table td:first-child{border-left:none}
-.plan-table th:nth-child(2),.plan-table td:nth-child(2),.plan-table th:nth-child(4),.plan-table td:nth-child(4),.plan-table th:nth-child(6),.plan-table td:nth-child(6){border-left:2px solid #475569}
+.plan-table th:nth-child(2),.plan-table td:nth-child(2),.plan-table th:nth-child(3),.plan-table td:nth-child(3),.plan-table th:nth-child(4),.plan-table td:nth-child(4){border-left:2px solid #475569}
 .dash-split{display:grid;grid-template-columns:max-content minmax(640px,720px);gap:14px;align-items:start;justify-content:start}
 .side-col{display:grid;grid-template-columns:repeat(2,minmax(300px,1fr));grid-template-areas:"a b" "a c";gap:14px;align-items:start}
 .sa{grid-area:a}.sb{grid-area:b}.sc{grid-area:c}
@@ -979,53 +979,13 @@ function renderDashboard(r) {
         ? '<span style="font-size:9px;color:#34d399;background:rgba(52,211,153,.12);padding:1px 5px;border-radius:3px">실적</span>'
         : '<span style="font-size:9px;color:#60a5fa;background:rgba(96,165,250,.12);padding:1px 5px;border-radius:3px">예측</span>';
 
-    // 변동사항(이벤트)은 개별 내역으로, 나머지 금액은 예상 수입/예상 지출로 합산
-    const vi = [], ve = [], ci = [], ce = [];
-    if (!row.isActual || isSettledYM(S.viewYear, m)) {
-      evList().forEach(ev => {
-        if (ev.year !== S.viewYear) return;
-        const e = ev.effects || {};
-        const nm = ev.description || e.name || '물건';
-        if (ev.month === m && isSettledYM(ev.year, m) && !ev.v) {
-          const ca = ev.effects.amount || ev.effects.deposit || ev.effects.monthly || 0;
-          (ev.type === 'income' || ev.type === 'rent_end' ? ci : ce).push(\`<s style="color:#64748b">\${ev.description || nm} \${ca.toLocaleString()}</s> <span style="color:#64748b">취소(정산완료)</span>\`);
-        }
-        if (ev.month === m && !isSettledYM(ev.year, m)) {
-          if (ev.type === 'income' && e.amount) vi.push([ev.description || '일시 수입', e.amount]);
-          if (ev.type === 'expense' && e.amount) ve.push([ev.description || '일시 지출', e.amount]);
-          if (ev.type === 'rent_end' && e.deposit) vi.push([nm + ' 보증금 회수', e.deposit]);
-          if (ev.type === 'rent_start' && e.deposit) ve.push([nm + ' 보증금 지급', e.deposit]);
-        }
-        if (ev.month <= m && !isSettledYM(ev.year, ev.month)) {
-          if (ev.type === 'rent_end' && e.monthly) ve.push([ev.description || ((e.name || '물건') + ' 월세'), -e.monthly]);
-          if (ev.type === 'rent_start' && e.monthly) ve.push([ev.description || ((e.name || '물건') + ' 월세'), e.monthly]);
-        }
-      });
-    }
-    const sumV = a => a.reduce((s,x) => s + x[1], 0);
-    const vLine = (color, x) => \`<span style="color:\${color}">\${x[0]}</span> \${x[1]<0?'-':'+'}\${Math.abs(x[1]).toLocaleString()}\`;
-    const xi = row.extraEntInc || 0, xe = row.extraEntExp || 0;
-    const baseInc = row.totalInc - sumV(vi) - xi, baseExp = row.totalExp - sumV(ve) - xe;
-    const incLines = [], expLines = [];
-    if (baseInc !== 0) incLines.push(\`<span style="color:#34d399">예상 수입</span> \${baseInc.toLocaleString()}\`);
-    if (xi) incLines.push(\`<span style="color:#38bdf8">기타 수입</span> \${xi.toLocaleString()}\`);
-    vi.forEach(x => incLines.push(vLine('#a78bfa', x)));
-    if (baseExp !== 0) expLines.push(\`<span style="color:#f87171">예상 지출</span> \${baseExp.toLocaleString()}\`);
-    if (xe) expLines.push(\`<span style="color:#38bdf8">기타 지출</span> \${xe.toLocaleString()}\`);
-    ve.forEach(x => expLines.push(vLine('#fb923c', x)));
-    ci.forEach(t => incLines.push(t)); ce.forEach(t => expLines.push(t));
-    const incText = incLines.join('<br>') || '-';
-    const expText = expLines.join('<br>') || '-';
-
     const balCls = row.bal >= 0 ? 'color:#60a5fa' : 'color:#f87171';
 
     planRows += \`<tr>
-      <td style="text-align:center;white-space:nowrap;vertical-align:top;padding-top:8px">\${MN[i]}<br>\${badge}</td>
-      <td style="text-align:left;font-size:10px;line-height:1.7;vertical-align:top;padding-top:8px">\${incText}</td>
-      <td style="text-align:right;color:#34d399;font-weight:700;vertical-align:top;padding-top:8px">\${fmt(row.totalInc)}</td>
-      <td style="text-align:left;font-size:10px;line-height:1.7;vertical-align:top;padding-top:8px">\${expText}</td>
-      <td style="text-align:right;color:#f87171;font-weight:700;vertical-align:top;padding-top:8px">\${fmt(row.totalExp)}</td>
-      <td style="text-align:right;font-weight:800;\${balCls};vertical-align:top;padding-top:8px">\${fmtS(row.bal)}</td>
+      <td style="text-align:center;white-space:nowrap">\${MN[i]} \${badge}</td>
+      <td style="text-align:right;color:#34d399;font-weight:700">\${fmt(row.totalInc)}</td>
+      <td style="text-align:right;color:#f87171;font-weight:700">\${fmt(row.totalExp)}</td>
+      <td style="text-align:right;font-weight:800;\${balCls}">\${fmtS(row.bal)}</td>
     </tr>\`;
   });
 
@@ -1033,10 +993,8 @@ function renderDashboard(r) {
     <table class="plan-table">
       <thead><tr>
         <th>월</th>
-        <th style="text-align:left">수입 내역</th>
-        <th>수입 금액</th>
-        <th style="text-align:left">지출 내역</th>
-        <th>지출 금액</th>
+        <th>총 수입</th>
+        <th>총 지출</th>
         <th>월말 잔고</th>
       </tr></thead>
       <tbody>\${planRows}</tbody>
