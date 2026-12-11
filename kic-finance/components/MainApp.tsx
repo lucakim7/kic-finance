@@ -1,5 +1,5 @@
 'use client'
-// build: 20261211-v81-endincl
+// build: 20261211-v82-biz
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -805,7 +805,10 @@ function calc() {
     Object.entries(rowExtraItems).forEach(([k, v]) => { rows[rows.length-1][k] = (rows[rows.length-1][k] || 0) + v; });
   }
   (S.yearEnd=S.yearEnd||{})[S.viewYear]=rows[11].bal;
-  return { rows, totalInc, totalExp, annualNet:totalInc-totalExp, finalBal:rows[11].bal };
+  const sm = (f) => rows.reduce((a,x)=>a+(f(x)||0),0);
+  const bizInc = totalInc - sm(x=>x.short) - sm(x=>x.dep) - sm(x=>x.eventInc);
+  const bizExp = totalExp - sm(x=>x.refund) - sm(x=>x.eventExp);
+  return { rows, totalInc, totalExp, bizInc, bizExp, annualNet:bizInc-bizExp, finalBal:rows[11].bal };
 }
 
 function totalActive() {
@@ -936,7 +939,7 @@ function renderMain(r) {
 
 
 function renderDashboard(r) {
-  const annualNet = r.totalInc - r.totalExp;
+  const annualNet = r.bizInc - r.bizExp;
   const reDep = S.properties.reduce((s,p)=>s+(parseInt(p.deposit)||0), 0);
   const stuCnt = S.students.g1_mar.val + S.students.g1_sep.val +
     S.students.g2_mar.val + S.students.g2_sep.val +
@@ -945,8 +948,8 @@ function renderDashboard(r) {
   const totalDep = reDep + stuDep;
 
   document.getElementById('db-cards').innerHTML=\`
-    <div class="sum-card"><div class="lbl">연간 총 매출</div><div class="val green">\${fmtA(r.totalInc)}원</div></div>
-    <div class="sum-card"><div class="lbl">연간 총 지출</div><div class="val red">\${fmtA(r.totalExp)}원</div></div>
+    <div class="sum-card"><div class="lbl">연간 총 매출</div><div class="val green">\${fmtA(r.bizInc)}원</div></div>
+    <div class="sum-card"><div class="lbl">연간 총 지출</div><div class="val red">\${fmtA(r.bizExp)}원</div></div>
     <div class="sum-card"><div class="lbl">올해 예상 순이익</div><div class="val \${annualNet>=0?'green':'red'}">\${fmtA(annualNet)}원</div></div>
     <div class="sum-card">
       <div class="lbl">보증금 총액</div>
