@@ -1,5 +1,5 @@
 'use client'
-// build: 20261211-v79-noextra
+// build: 20261211-v80-noevent
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -928,12 +928,6 @@ function renderMain(r) {
   bodyHtml += \`<tr class="cf-section-row"><td colspan="\${R.length+2}">▸ 현금</td></tr>\`;
   bodyHtml += \`<tr class="sum-row row-cumbal">\${td('💰 누적잔고')}\${R.map(row=>\`<td class="\${row.bal>=0?'cell-bal-big-pos':'cell-bal-big-neg'}">\${fmtS(row.bal)}</td>\`).join('')}\${td(fmtS(r.finalBal), r.finalBal>=0?'cell-bal-big-pos':'cell-bal-big-neg')}</tr>\`;
 
-  if (R.some(row=>row.monthEvents&&row.monthEvents.length>0)) {
-    bodyHtml += \`<tr>\${td('이벤트')}\${R.map(row=>\`<td style="text-align:left;font-size:10px;min-width:70px">\${(row.monthEvents||[]).map(ev=>{
-      const lbl={income:'📥수입',expense:'📤지출',rent_end:'🏠종료',rent_start:'🏢시작'};
-      return \`<span style="color:#a78bfa">\${lbl[ev.type]||''} \${ev.description||''}</span>\`;
-    }).join('<br>')}</td>\`).join('')}\${td('')}</tr>\`;
-  }
 
 
 
