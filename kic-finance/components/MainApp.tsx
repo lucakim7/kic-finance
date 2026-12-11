@@ -1,5 +1,5 @@
 'use client'
-// build: 20261211-v72-items
+// build: 20261211-v73-fcyear
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -387,12 +387,12 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
 <!-- 비용 현황 -->
 <div id="tab-fixedcost" class="panel">
   <div class="cost-panel">
-    <div style="position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;margin-bottom:10px;padding:8px 12px;background:#1a1d2e;border:1px solid #2d3148;border-radius:8px"><button id="fc-save-btn" onclick="saveAll()" style="padding:8px 22px;background:#10b981;color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer">💾 저장</button><span id="fc-save-msg" style="font-size:12px;color:#94a3b8">모든 값이 저장되어 있습니다.</span></div>
+    <div style="position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;margin-bottom:10px;padding:8px 12px;background:#1a1d2e;border:1px solid #2d3148;border-radius:8px"><button id="fc-save-btn" onclick="saveAll()" style="padding:8px 22px;background:#10b981;color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer">💾 저장</button><span id="fc-save-msg" style="font-size:12px;color:#94a3b8">모든 값이 저장되어 있습니다.</span><span style="display:flex;align-items:center;gap:6px;margin-left:auto"><button onclick="fcYear(-1)" style="background:#334155;border:1px solid #475569;color:#e2e8f0;border-radius:5px;padding:4px 10px;font-size:12px;cursor:pointer">◀</button><b id="fc-year-label" style="font-size:13px;color:#e2e8f0;min-width:64px;text-align:center"></b><button onclick="fcYear(1)" style="background:#334155;border:1px solid #475569;color:#e2e8f0;border-radius:5px;padding:4px 10px;font-size:12px;cursor:pointer">▶</button></span></div>
     <div style="font-size:11px;color:#64748b;margin-bottom:10px;padding:8px 12px;background:#1a1d2e;border-left:3px solid #60a5fa;border-radius:4px">ℹ／ 이 탭의 수치는 예측용 대략값입니다. 실적 업로드 탭에서 엑셀 데이터를 넣으면 실제 값으로 확정됩니다.</div>
     <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">
-    <div style="flex:1 1 400px;min-width:0;display:flex;flex-direction:column;gap:16px">
+    <div style="flex:0.8 1 340px;min-width:0;display:flex;flex-direction:column;gap:16px">
     <div class="cost-card" style="margin:0">
-      <div class="card-title">💰 항목별 입력 <span style="font-size:11px;color:#64748b">(졸업반 반년 수업료는 연간 ÷ 2로 자동 계산 · 신규 입학생 등 인원은 대시보드에서 입력)</span></div>
+      <div class="card-title">💰 고정 비용 입력 <span style="font-size:11px;color:#64748b">(졸업반 반년 수업료는 연간 ÷ 2로 자동 계산 · 신규 입학생 등 인원은 대시보드에서 입력)</span></div>
       <div style="font-size:13px;font-weight:800;margin:18px 0 4px;padding-bottom:4px;border-bottom:1px solid #2d3148;color:#34d399">💵 수입</div>
       <div id="income-controls"></div>
       <div id="ci-income"></div>
@@ -428,6 +428,19 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
         </div>
       <div id="ci-other"></div>
     </div>
+    </div>
+    <div style="flex:1.9 1 640px;min-width:0;display:flex;flex-direction:column;gap:16px">
+    <div class="cost-card" style="margin:0">
+      <div class="card-title">🏢 부동산 내역 <span style="font-size:11px;color:#64748b">(월세는 관리비를 합친 금액으로 입력)</span></div>
+      <table style="width:auto;table-layout:fixed;border-collapse:collapse;font-size:12px;margin-bottom:12px">
+        <thead><tr><th id="reh-no" style="width:44px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:center" onclick="sortProps('no')">연번</th><th style="width:72px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;text-align:center;border-bottom:1px solid #3d4166">유형</th><th id="reh-start" style="width:190px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:center" onclick="sortProps('start')">계약 기간</th><th style="width:148px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">물건명</th><th id="reh-deposit" style="width:100px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:right" onclick="sortProps('deposit')">보증금 (원)</th><th id="reh-monthly_rent" style="width:120px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:right" onclick="sortProps('monthly_rent')">월세 (원/월)</th><th style="width:110px;background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">메모</th><th style="width:50px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px 7px 14px;text-align:center;border-bottom:1px solid #3d4166">삭제</th></tr></thead>
+        <tbody id="re-tbody"></tbody>
+      </table>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
+        <div><button onclick="addProperty()" style="padding:7px 16px;background:#3b82f6;color:white;border:none;border-radius:6px;font-size:12px;cursor:pointer">+ 부동산 추가</button></div>
+        <div id="re-total" style="font-size:12px;color:#94a3b8"></div>
+      </div>
+    </div>
     <div class="cost-card" style="margin:0">
       <div class="card-title">👥 직원 급여 내역 <span style="font-size:11px;color:#64748b">(연봉 입력 · 월 환산액(÷12)이 위 '직원 급여'에 자동 반영됩니다)</span></div>
       <table style="width:auto;border-collapse:collapse;font-size:12px;margin-bottom:12px">
@@ -439,17 +452,6 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
         <div style="display:flex;align-items:center;gap:10px"><span id="staff-total" style="font-size:12px;color:#94a3b8"></span></div>
       </div>
     </div>
-    </div>
-    <div class="cost-card" style="flex:1.6 1 560px;min-width:0;margin:0">
-      <div class="card-title">🏢 부동산 현황 <span style="font-size:11px;color:#64748b">(월세는 관리비를 합친 금액으로 입력)</span></div>
-      <table style="width:auto;table-layout:fixed;border-collapse:collapse;font-size:12px;margin-bottom:12px">
-        <thead><tr><th id="reh-no" style="width:44px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:center" onclick="sortProps('no')">연번</th><th style="width:72px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;text-align:center;border-bottom:1px solid #3d4166">유형</th><th id="reh-start" style="width:190px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:center" onclick="sortProps('start')">계약 기간</th><th style="width:148px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">물건명</th><th id="reh-deposit" style="width:100px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:right" onclick="sortProps('deposit')">보증금 (원)</th><th id="reh-monthly_rent" style="width:120px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:right" onclick="sortProps('monthly_rent')">월세 (원/월)</th><th style="width:110px;background:#252840;color:#94a3b8;padding:7px 3px;text-align:left;border-bottom:1px solid #3d4166">메모</th><th style="width:50px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px 7px 14px;text-align:center;border-bottom:1px solid #3d4166">삭제</th></tr></thead>
-        <tbody id="re-tbody"></tbody>
-      </table>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
-        <div><button onclick="addProperty()" style="padding:7px 16px;background:#3b82f6;color:white;border:none;border-radius:6px;font-size:12px;cursor:pointer">+ 부동산 추가</button></div>
-        <div id="re-total" style="font-size:12px;color:#94a3b8"></div>
-      </div>
     </div>
     </div>
   </div>
@@ -1707,6 +1709,8 @@ function saveYearSnapshot(year) {
     startBalance: S.startBalance,
     actualData: JSON.parse(JSON.stringify(S.actualData)),
     prevGrad: S.prevGrad,
+    costs: Object.fromEntries(Object.entries(S.costs).map(([k,v])=>[k,v.val])),
+    tuition: Object.fromEntries(Object.entries(S.tuition).map(([k,v])=>[k,v.val])),
   };
 }
 
@@ -1717,6 +1721,8 @@ function loadYearSnapshot(year) {
     if (d.startBalance != null) S.startBalance = d.startBalance;
     if (d.actualData) S.actualData = d.actualData;
     S.prevGrad = d.prevGrad != null ? d.prevGrad : 0;
+    if (d.costs) Object.entries(d.costs).forEach(([k,v])=>{ if(S.costs[k]) S.costs[k].val=v; });
+    if (d.tuition) Object.entries(d.tuition).forEach(([k,v])=>{ if(S.tuition[k]) S.tuition[k].val=v; });
   } else if (year !== THIS_YEAR) {
     Object.values(S.students).forEach(o=>{ o.val=0; }); S.prevGrad = 0;
   }
@@ -1739,6 +1745,7 @@ function changeYear(delta) {
       startBalance: prevData.startBalance || S.startBalance,
       actualData: prevData.actualData || {},
       prevGrad: s.g3_mar.val,
+      costs: prevData.costs, tuition: prevData.tuition,
     };
   }
   S.viewYear = newYear;
@@ -1773,6 +1780,8 @@ function updateYearUI() {
   btns.forEach(b=>{ b.disabled=isPast; b.style.opacity=isPast?'0.5':'1'; });
   const badge = document.getElementById('year-badge');
   if (badge) { badge.style.display = isPast ? 'inline' : 'none'; badge.textContent = isPast ? '📌 실적(고정)' : ''; }
+  const fy=document.getElementById('fc-year-label'); if(fy) fy.textContent=S.viewYear+'년';
+  S.pend={}; renderFixedCost();
   updateGradDisplay();
 }
 
@@ -1826,6 +1835,7 @@ function updateGradDisplay() {
 // 비용 현황 입력값은 '저장'을 누를 때 한꺼번에 반영 (그 전에는 임시값)
 S.pend = {};
 const pv = (t, k) => S.pend[t + ':' + k] !== undefined ? S.pend[t + ':' + k] : (t === 'c' ? S.costs[k].val : S.tuition[k].val);
+function fcYear(d){ if(isFcDirty() && !confirm('저장하지 않은 변경이 있습니다. 저장하지 않고 연도를 이동하면 변경 내용이 사라집니다. 이동할까요?')) return; S.propDraft=null; changeYear(d); }
 function setCost(k,v){ S.pend['c:'+k]=parseComma(v); updateSaveBar(); }
 function setTuition(k,v){ S.pend['t:'+k]=parseComma(v); updateSaveBar(); }
 function isFcDirty(){ return Object.keys(S.pend).length>0 || (S.propDraft && JSON.stringify(S.propDraft)!==JSON.stringify(S.properties)); }
