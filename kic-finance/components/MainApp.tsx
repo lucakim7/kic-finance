@@ -1,5 +1,5 @@
 'use client'
-// build: 20261211-v75-staffhead
+// build: 20261211-v76-maint
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -431,9 +431,9 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
     </div>
     <div style="flex:1.9 1 640px;min-width:0;display:flex;flex-direction:column;gap:16px">
     <div class="cost-card" style="margin:0">
-      <div class="card-title">🏢 부동산 내역 <span style="font-size:11px;color:#64748b">(월세는 관리비를 합친 금액으로 입력)</span></div>
+      <div class="card-title">🏢 부동산 내역 <span style="font-size:11px;color:#64748b">(월세+관리비 합계가 현금흐름 등에 반영됩니다)</span></div>
       <table style="width:auto;table-layout:fixed;border-collapse:collapse;font-size:12px;margin-bottom:12px">
-        <thead><tr><th id="reh-no" style="width:44px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:center" onclick="sortProps('no')">연번</th><th style="width:72px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;text-align:center;border-bottom:1px solid #3d4166">유형</th><th id="reh-start" style="width:190px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:center" onclick="sortProps('start')">계약 기간</th><th style="width:148px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;text-align:center;border-bottom:1px solid #3d4166">물건명</th><th id="reh-deposit" style="width:100px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:center" onclick="sortProps('deposit')">보증금 (원)</th><th id="reh-monthly_rent" style="width:120px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:center" onclick="sortProps('monthly_rent')">월세 (원/월)</th><th style="width:170px;background:#252840;color:#94a3b8;padding:7px 3px;text-align:center;border-bottom:1px solid #3d4166">메모</th><th style="width:50px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px 7px 14px;text-align:center;border-bottom:1px solid #3d4166">삭제</th></tr></thead>
+        <thead><tr><th id="reh-no" style="width:44px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:center" onclick="sortProps('no')">연번</th><th style="width:72px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;text-align:center;border-bottom:1px solid #3d4166">유형</th><th id="reh-start" style="width:190px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:center" onclick="sortProps('start')">계약 기간</th><th style="width:148px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;text-align:center;border-bottom:1px solid #3d4166">물건명</th><th id="reh-deposit" style="width:100px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:center" onclick="sortProps('deposit')">보증금 (원)</th><th id="reh-monthly_rent" style="width:104px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:center" onclick="sortProps('monthly_rent')">월세 (원/월)</th><th id="reh-maintenance" style="width:96px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px;border-bottom:1px solid #3d4166;cursor:pointer;user-select:none;text-align:center" onclick="sortProps('maintenance')">관리비 (원/월)</th><th style="width:170px;background:#252840;color:#94a3b8;padding:7px 3px;text-align:center;border-bottom:1px solid #3d4166">메모</th><th style="width:50px;white-space:normal;background:#252840;color:#94a3b8;padding:7px 3px 7px 14px;text-align:center;border-bottom:1px solid #3d4166">삭제</th></tr></thead>
         <tbody id="re-tbody"></tbody>
       </table>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
@@ -1894,6 +1894,7 @@ function renderRealestate() {
       <td style="padding:5px 3px"><input style="width:100%;box-sizing:border-box;\${inp}" value="\${p.name}" onchange="S.propDraft[\${i}].name=this.value;reTotals()"></td>
       <td style="padding:5px 3px;text-align:right">\${numInp(p.deposit,'width:100%;box-sizing:border-box;text-align:right;'+inp,'0',\`S.propDraft[\${i}].deposit=parseComma(this.value);reTotals()\`)}</td>
       <td style="padding:5px 3px;text-align:right">\${numInp(p.monthly_rent,'width:100%;box-sizing:border-box;text-align:right;'+inp,'0',\`S.propDraft[\${i}].monthly_rent=parseComma(this.value);reTotals()\`)}</td>
+      <td style="padding:5px 3px;text-align:right">\${numInp(p.maintenance,'width:100%;box-sizing:border-box;text-align:right;'+inp,'0',\`S.propDraft[\${i}].maintenance=parseComma(this.value);reTotals()\`)}</td>
       <td style="padding:5px 3px"><input style="width:100%;box-sizing:border-box;\${inp}" value="\${p.memo||''}" onchange="S.propDraft[\${i}].memo=this.value;reTotals()"></td>
       <td style="padding:5px 3px 5px 14px;text-align:center"><button onclick="removeProperty(\${i})" style="background:#7f1d1d;border:1px solid #991b1b;color:#fca5a5;border-radius:5px;padding:3px 10px;font-size:11px;cursor:pointer">삭제</button></td>
     </tr>\`;
@@ -1914,7 +1915,7 @@ function sortProps(key) {
   renderRealestate(); sortMark();
 }
 function sortMark() {
-  const st = S.reSort; ['no','start','deposit','monthly_rent'].forEach(k=>{ const el=document.getElementById('reh-'+k); if(!el) return; el.textContent = el.textContent.replace(/ [▼▲]$/,'') + (st && st.key===k ? (st.dir==='desc'?' ▼':' ▲') : ''); });
+  const st = S.reSort; ['no','start','deposit','monthly_rent','maintenance'].forEach(k=>{ const el=document.getElementById('reh-'+k); if(!el) return; el.textContent = el.textContent.replace(/ [▼▲]$/,'') + (st && st.key===k ? (st.dir==='desc'?' ▼':' ▲') : ''); });
 }
 function reTotals() {
   const P = S.propDraft; if (!P) return;
@@ -2056,9 +2057,9 @@ function loadData() {
     S.propDraft = null; S.pend = {};
     if (d.properties) S.properties = d.properties.map(p=>({
       type:'office', ...p,
-      monthly_rent: mig(parseInt(p.monthly_rent)||0) + mig(parseInt(p.maintenance)||0), // 관리비는 월세에 합산
+      monthly_rent: mig(parseInt(p.monthly_rent)||0),
       deposit: mig(parseInt(p.deposit)||0),
-      maintenance: 0
+      maintenance: mig(parseInt(p.maintenance)||0)
     }));
     if (Array.isArray(d.staff)) S.staff = d.staff;
     if (Array.isArray(d.costItems)) S.costItems = d.costItems;
