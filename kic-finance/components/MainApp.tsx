@@ -1,5 +1,5 @@
 'use client'
-// build: 20261211-v77-noadd
+// build: 20261211-v78-flat
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -393,40 +393,27 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
     <div style="flex:0.8 1 340px;min-width:0;display:flex;flex-direction:column;gap:16px">
     <div class="cost-card" style="margin:0">
       <div class="card-title">💰 고정 비용 입력 <span style="font-size:11px;color:#64748b">(졸업반 반년 수업료는 연간 ÷ 2로 자동 계산 · 신규 입학생 등 인원은 대시보드에서 입력)</span></div>
-      <div style="font-size:13px;font-weight:800;margin:18px 0 4px;padding-bottom:4px;border-bottom:1px solid #2d3148;color:#34d399">💵 수입</div>
+      <div style="font-size:13px;font-weight:800;margin:18px 0 4px;padding-bottom:4px;border-bottom:1px solid #2d3148;color:#34d399">💵 학비</div>
       <div id="income-controls"></div>
-      <div id="ci-income"></div>
       <div style="font-size:13px;font-weight:800;margin:18px 0 4px;padding-bottom:4px;border-bottom:1px solid #2d3148;color:#f87171">📤 지출</div>
-      <div style="font-size:11px;font-weight:700;color:#60a5fa;margin:12px 0 2px">👤 인건비</div>
-        <div class="cost-row">
-          <span style="color:#94a3b8;font-size:12px">직원 급여 <span style="font-size:10px;color:#475569">(직원 급여 내역이 있으면 이번 달 월 환산액)</span></span>
-          <div style="display:flex;align-items:center"><div id="fc-salary-wrap"></div><span class="cost-unit">원/월</span></div>
-        </div>
-        <div class="cost-row">
-          <span style="color:#94a3b8;font-size:12px">한국어 강사료</span>
-          <div style="display:flex;align-items:center"><div id="fc-teacher-wrap"></div><span class="cost-unit">원/월(10개월)</span></div>
-        </div>
-      <div style="font-size:11px;font-weight:700;color:#60a5fa;margin:12px 0 2px">🎓 프로그램 운영비</div>
-      <div id="program-controls"></div>
-      <div id="ci-program"></div>
-      <div style="font-size:11px;font-weight:700;color:#60a5fa;margin:12px 0 2px">📌 기타 고정비</div>
-        <div class="cost-row">
-          <span style="color:#94a3b8;font-size:12px">사무실 임대료 <span style="font-size:10px;color:#475569">(부동산 '사무실' 월세 합계)</span></span>
-          <div style="display:flex;align-items:center"><span id="fc-office-display" style="width:140px;background:#1a1d2e;border:1px solid #2d3148;border-radius:6px;color:#94a3b8;padding:5px 8px;text-align:right;font-size:13px;display:inline-block">0</span><span class="cost-unit">원/월</span></div>
-        </div>
-        <div class="cost-row">
-          <span style="color:#94a3b8;font-size:12px">세금·보험료</span>
-          <div style="display:flex;align-items:center"><div id="fc-tax-wrap"></div><span class="cost-unit">원/월</span></div>
-        </div>
-        <div class="cost-row">
-          <span style="color:#94a3b8;font-size:12px">기타 지출</span>
-          <div style="display:flex;align-items:center"><div id="fc-misc-wrap"></div><span class="cost-unit">원/월</span></div>
-        </div>
-        <div class="cost-row">
-          <span style="color:#94a3b8;font-size:12px">법인차량비</span>
-          <div style="display:flex;align-items:center"><div id="fc-car-wrap"></div><span class="cost-unit">원/월</span></div>
-        </div>
-      <div id="ci-other"></div>
+      <div class="cost-row">
+        <span style="color:#94a3b8;font-size:12px">직원 급여 <span style="font-size:10px;color:#475569">(직원 급여 내역이 있으면 이번 달 월 환산액)</span></span>
+        <div style="display:flex;align-items:center"><div id="fc-salary-wrap"></div><span class="cost-unit">원/월</span></div>
+      </div>
+      <div class="cost-row">
+        <span style="color:#94a3b8;font-size:12px">세금·보험료</span>
+        <div style="display:flex;align-items:center"><div id="fc-tax-wrap"></div><span class="cost-unit">원/월</span></div>
+      </div>
+      <div class="cost-row">
+        <span style="color:#94a3b8;font-size:12px">한국어 강사료</span>
+        <div style="display:flex;align-items:center"><div id="fc-teacher-wrap"></div><span class="cost-unit">원/월(10개월)</span></div>
+      </div>
+      <div class="cost-row">
+        <span style="color:#94a3b8;font-size:12px">사무실 임대료 <span style="font-size:10px;color:#475569">(부동산 '사무실' 월세+관리비 합계)</span></span>
+        <div style="display:flex;align-items:center"><span id="fc-office-display" style="width:140px;background:#1a1d2e;border:1px solid #2d3148;border-radius:6px;color:#94a3b8;padding:5px 8px;text-align:right;font-size:13px;display:inline-block">0</span><span class="cost-unit">원/월</span></div>
+      </div>
+      <div class="cost-row"><span style="color:#94a3b8;font-size:12px">외부 기숙사비 <span style="font-size:10px;color:#475569">(부동산 '기숙사' 월세+관리비 합계)</span></span><div style="display:flex;align-items:center"><span id="fc-dorm-display" style="width:140px;background:#1a1d2e;border:1px solid #2d3148;border-radius:6px;color:#94a3b8;padding:5px 8px;text-align:right;font-size:13px;display:inline-block">0</span><span class="cost-unit">원/월</span></div></div>
+      <div id="exp-controls"></div>
     </div>
     </div>
     <div style="flex:1.9 1 640px;min-width:0;display:flex;flex-direction:column;gap:16px">
@@ -564,6 +551,10 @@ const S = {
     teacher:{label:'한국어 강사료',val:2700000},
     office: {label:'사무실 임대료',val:13000000},
     meals:  {label:'급식비',       val:3900000},
+    dormfee:{label:'기숙사비(학생)',val:0},
+    mealsm: {label:'급식비(월)',   val:0},
+    card:   {label:'법인카드',     val:0},
+    promo:  {label:'홍보 및 행사비',val:0},
     misc:   {label:'기타 지출',    val:3500000},
   },
   tuition: {
@@ -774,11 +765,9 @@ function calc() {
         if (e.type === 'income') { rowInc += a; extraEntInc += a; } else { rowTotalExp += a; extraEntExp += a; }
       });
     }
-    if (!ad) S.costItems.forEach(it => {
-      if (!costApplies(it, S.viewYear, m)) return;
-      const a = parseInt(it.amount) || 0;
-      rowExtraItems[it.cat] = (rowExtraItems[it.cat] || 0) + a;
-      if (it.type === 'income') { rowInc += a; extraEntInc += a; } else { rowTotalExp += a; extraEntExp += a; }
+    if (!ad) [['dormfee','dormfee'],['meals','mealsm'],['card','card'],['promo','promo']].forEach(([id,k]) => {
+      const a = c[k].val || 0; if (!a) return;
+      rowExtraItems[id] = (rowExtraItems[id] || 0) + a; rowTotalExp += a; extraEntExp += a;
     });
     const rowNet=rowInc-rowTotalExp;
     if (ad && ad.bal !== undefined) {
@@ -1263,7 +1252,7 @@ function addCostItem(gi){ const g=CI_GROUPS[gi]; S.costItems.push({id:Date.now()
 function removeCostItem(id){ S.costItems=S.costItems.filter(x=>String(x.id)!==String(id)); saveData(); render(); renderCostItems(); }
 
 function renderFixedCost() {
-  ['salary','teacher','tax','misc','car'].forEach(k=>{
+  ['salary','teacher','tax'].forEach(k=>{
     const el=document.getElementById('fc-'+k+'-wrap');
     if(el) el.innerHTML= k==='salary' ? salaryCell() : numInp(pv('c',k), INP_STYLE,'',\`setCost('\${k}',parseComma(this.value))\`);
   });
@@ -1273,20 +1262,15 @@ function renderFixedCost() {
   if(offEl) offEl.textContent=officeTotalFC.toLocaleString();
 
   const DISP_STYLE = 'width:110px;background:#1a1d2e;border:1px solid #2d3148;border-radius:6px;color:#94a3b8;padding:5px 8px;text-align:right;font-size:13px;display:inline-block';
-  const pcEl=document.getElementById('program-controls');
-  if(pcEl) {
-    pcEl.innerHTML = \`
-      <div class="cost-row"><span style="color:#94a3b8;font-size:12px">\${S.tuition.regular.label}</span>
-        <div style="display:flex;align-items:center">\${numInp(pv('t','regular'),INP_STYLE,'',\`setTuition('regular',parseComma(this.value))\`)}<span class="cost-unit">\${S.tuition.regular.unit}</span></div></div>
-      <div class="cost-row"><span style="color:#94a3b8;font-size:12px">외부 기숙사비 <span style="font-size:10px;color:#475569">(부동산 '기숙사' 월세 합계)</span></span>
-        <div style="display:flex;align-items:center"><span style="\${DISP_STYLE}">\${dormRentFC.toLocaleString()}</span><span class="cost-unit">원/월</span></div></div>
-      <div class="cost-row"><span style="color:#94a3b8;font-size:12px">통학버스비</span>
-        <div style="display:flex;align-items:center">\${numInp(pv('c','bus'),INP_STYLE,'',\`setCost('bus',parseComma(this.value))\`)}<span class="cost-unit">원/월</span></div></div>\`;
-  }
+  const dEl=document.getElementById('fc-dorm-display'); if(dEl) dEl.textContent=dormRentFC.toLocaleString();
+  const xEl=document.getElementById('exp-controls');
+  if(xEl) xEl.innerHTML = \`<div class="cost-row"><span style="color:#94a3b8;font-size:12px">\${S.tuition.regular.label}</span><div style="display:flex;align-items:center">\${numInp(pv('t','regular'),INP_STYLE,'',\`setTuition('regular',parseComma(this.value))\`)}<span class="cost-unit">\${S.tuition.regular.unit}</span></div></div>\`
+    + [['dormfee','기숙사비'],['mealsm','급식비'],['bus','통학버스비'],['card','법인카드'],['car','법인차량비'],['promo','홍보 및 행사비'],['misc','기타 지출']].map(([k,l])=>
+      \`<div class="cost-row"><span style="color:#94a3b8;font-size:12px">\${l}</span><div style="display:flex;align-items:center">\${numInp(pv('c',k),INP_STYLE,'',\`setCost('\${k}',parseComma(this.value))\`)}<span class="cost-unit">원/월</span></div></div>\`).join('');
   const icEl=document.getElementById('income-controls');
   if(icEl) icEl.innerHTML = [['annual_fee','연간 수업료 (1인당)'],['deposit','보증금 (1인당)']].map(([k,l])=>
     \`<div class="cost-row"><span style="color:#94a3b8;font-size:12px">\${l}</span><div style="display:flex;align-items:center">\${numInp(pv('t',k),INP_STYLE,'',\`setTuition('\${k}',parseComma(this.value))\`)}<span class="cost-unit">\${S.tuition[k].unit}</span></div></div>\`).join('');
-  renderRealestate(); renderStaff(); renderCostItems();
+  renderRealestate(); renderStaff();
 }
 
 function kwText(v) { return Array.isArray(v) ? v.join(',') : (typeof v === 'string' ? v : (v == null ? '' : String(v))); }
