@@ -1,5 +1,5 @@
 'use client'
-// build: 20261212-v86-cards
+// build: 20261212-v87-planfont
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -187,9 +187,9 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
 .bal-table tr:last-child td { border-bottom: none; }
 .bal-table tr:hover { background: rgba(255,255,255,.025); }
 
-.plan-table { width: auto; border-collapse: collapse; font-size: 11px; }
-.plan-table th { background: #252840; color: #94a3b8; padding: 5px 7px; text-align: center; font-size: 10px; border-bottom: 1px solid #3d4166; white-space: nowrap; }
-.plan-table td { padding: 5px 7px; text-align: right; border-bottom: 1px solid #1e2135; white-space: nowrap; font-size: 11px; }
+.plan-table { width: auto; border-collapse: collapse; font-size: 18px; }
+.plan-table th { background: #252840; color: #94a3b8; padding: 7px 9px; text-align: center; font-size: 13px; border-bottom: 1px solid #3d4166; white-space: nowrap; }
+.plan-table td { padding: 7px 9px; text-align: right; border-bottom: 1px solid #1e2135; white-space: nowrap; font-size: 18px; }
 .plan-table td:first-child { text-align: center; color: #94a3b8; }
 .plan-table th,.plan-table td{border-left:1px solid #2d3148}
 .plan-table th:first-child,.plan-table td:first-child{border-left:none}
