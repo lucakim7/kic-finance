@@ -1,5 +1,5 @@
 'use client'
-// build: 20261211-v83-grad
+// build: 20261211-v84-q1
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -697,7 +697,7 @@ function calc() {
     const N1=s.new_mar.val, N2=s.new_sep.val, all=g1m+g1s+g2m+g2s+g3m+g3s;
     let v=0;
     if (m===1)  v+=t.new_half.val*N1;
-    else if (m===3||m===5) v+=t.regular.val*Math.max(0,all-N1-N2);
+    else if (m===3||m===5) v+=t.regular.val*Math.max(0,all-N1);
     else if (m===7) v+=t.new_half.val*N2;
     else if (m===8||m===11) v+=t.regular.val*Math.max(0,all-N2);
     return v;
