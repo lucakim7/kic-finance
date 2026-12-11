@@ -1,5 +1,5 @@
 'use client'
-// build: 20261211-v80-noevent
+// build: 20261211-v81-endincl
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -524,7 +524,7 @@ function bakedActual() { return {
 }; }
 const propAmt = p => (parseInt(p.monthly_rent)||0) + (parseInt(p.maintenance)||0); // 월세+관리비 합계
 const ymOf = v => { const m=/^(\\d{4})-(\\d{2})/.exec(v||''); return m && +m[2]>=1 && +m[2]<=12 ? (+m[1])*12+(+m[2]) : null; };
-const activeYM = (o, y, m) => { const a=ymOf(o.start), b=ymOf(o.end), c=y*12+m; return (a==null||c>=a) && (b==null||c<b); };
+const activeYM = (o, y, m) => { const a=ymOf(o.start), b=ymOf(o.end), c=y*12+m; return (a==null||c>=a) && (b==null||c<=b); };
 const propSum = (list, type, y, m) => list.filter(p => (!type || (p.type||'office') === type) && (y==null || activeYM(p,y,m))).reduce((s,p)=>s+propAmt(p),0);
 const staffMonthly = (y, m) => S.staff.filter(x => activeYM(x,y,m)).reduce((a,x)=>a+(parseInt(x.pay)||0),0)/12;
 const salaryAt = (y, m) => S.staff.length ? Math.round(staffMonthly(y,m)) : S.costs.salary.val;
