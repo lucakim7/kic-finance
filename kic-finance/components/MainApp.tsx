@@ -1,5 +1,5 @@
 'use client'
-// build: 20261211-v82-biz
+// build: 20261211-v83-grad
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -1716,7 +1716,7 @@ function changeYear(delta) {
       },
       startBalance: prevData.startBalance || S.startBalance,
       actualData: prevData.actualData || {},
-      prevGrad: s.g3_mar.val,
+      prevGrad: s.g3_mar.val + s.g3_sep.val,
       costs: prevData.costs, tuition: prevData.tuition,
     };
   }
