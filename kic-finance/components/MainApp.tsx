@@ -1,5 +1,5 @@
 'use client'
-// build: 20261211-v71-plan
+// build: 20261211-v72-items
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -392,12 +392,12 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
     <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">
     <div style="flex:1 1 400px;min-width:0;display:flex;flex-direction:column;gap:16px">
     <div class="cost-card" style="margin:0">
-      <div class="card-title">💵 수입 <span style="font-size:11px;color:#64748b">(학생 1인당 연간 수업료·보증금 (졸업반 반년 수업료는 연간 ÷ 2로 자동 계산) — 신규 입학생 수 등 인원은 대시보드에서 입력)</span></div>
-      <div id="income-controls" style="display:flex;flex-direction:column"></div>
-    </div>
-    <div class="cost-card" style="margin:0">
-      <div class="card-title">💰 항목별 입력</div>
-<div style="font-size:11px;font-weight:700;color:#60a5fa;margin:12px 0 2px">👤 인건비</div>
+      <div class="card-title">💰 항목별 입력 <span style="font-size:11px;color:#64748b">(졸업반 반년 수업료는 연간 ÷ 2로 자동 계산 · 신규 입학생 등 인원은 대시보드에서 입력)</span></div>
+      <div style="font-size:13px;font-weight:800;margin:18px 0 4px;padding-bottom:4px;border-bottom:1px solid #2d3148;color:#34d399">💵 수입</div>
+      <div id="income-controls"></div>
+      <div id="ci-income"></div>
+      <div style="font-size:13px;font-weight:800;margin:18px 0 4px;padding-bottom:4px;border-bottom:1px solid #2d3148;color:#f87171">📤 지출</div>
+      <div style="font-size:11px;font-weight:700;color:#60a5fa;margin:12px 0 2px">👤 인건비</div>
         <div class="cost-row">
           <span style="color:#94a3b8;font-size:12px">직원 급여 <span style="font-size:10px;color:#475569">(직원 급여 내역이 있으면 이번 달 월 환산액)</span></span>
           <div style="display:flex;align-items:center"><div id="fc-salary-wrap"></div><span class="cost-unit">원/월</span></div>
@@ -406,8 +406,10 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
           <span style="color:#94a3b8;font-size:12px">한국어 강사료</span>
           <div style="display:flex;align-items:center"><div id="fc-teacher-wrap"></div><span class="cost-unit">원/월(10개월)</span></div>
         </div>
-      <div style="font-size:11px;font-weight:700;color:#60a5fa;margin:12px 0 2px">🎓 프로그램 운영비</div>        <div id="program-controls"></div>
-<div style="font-size:11px;font-weight:700;color:#60a5fa;margin:12px 0 2px">📌 기타 고정비</div>
+      <div style="font-size:11px;font-weight:700;color:#60a5fa;margin:12px 0 2px">🎓 프로그램 운영비</div>
+      <div id="program-controls"></div>
+      <div id="ci-program"></div>
+      <div style="font-size:11px;font-weight:700;color:#60a5fa;margin:12px 0 2px">📌 기타 고정비</div>
         <div class="cost-row">
           <span style="color:#94a3b8;font-size:12px">사무실 임대료 <span style="font-size:10px;color:#475569">(부동산 '사무실' 월세 합계)</span></span>
           <div style="display:flex;align-items:center"><span id="fc-office-display" style="width:140px;background:#1a1d2e;border:1px solid #2d3148;border-radius:6px;color:#94a3b8;padding:5px 8px;text-align:right;font-size:13px;display:inline-block">0</span><span class="cost-unit">원/월</span></div>
@@ -420,12 +422,12 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
           <span style="color:#94a3b8;font-size:12px">기타 지출</span>
           <div style="display:flex;align-items:center"><div id="fc-misc-wrap"></div><span class="cost-unit">원/월</span></div>
         </div>
-      <div style="font-size:11px;font-weight:700;color:#60a5fa;margin:12px 0 2px">🚌 교통·차량</div>
         <div class="cost-row">
           <span style="color:#94a3b8;font-size:12px">법인차량비</span>
           <div style="display:flex;align-items:center"><div id="fc-car-wrap"></div><span class="cost-unit">원/월</span></div>
         </div>
-          </div>
+      <div id="ci-other"></div>
+    </div>
     <div class="cost-card" style="margin:0">
       <div class="card-title">👥 직원 급여 내역 <span style="font-size:11px;color:#64748b">(연봉 입력 · 월 환산액(÷12)이 위 '직원 급여'에 자동 반영됩니다)</span></div>
       <table style="width:auto;border-collapse:collapse;font-size:12px;margin-bottom:12px">
@@ -619,6 +621,7 @@ const S = {
   transactions: [],
   monthEndBalances: {},
   staff: [],
+  costItems: [],
   properties: [
     {name:'사무실', type:'office', deposit:0, monthly_rent:13000000, maintenance:0},
   ],
@@ -769,6 +772,12 @@ function calc() {
         if (e.type === 'income') { rowInc += a; extraEntInc += a; } else { rowTotalExp += a; extraEntExp += a; }
       });
     }
+    if (!ad) S.costItems.forEach(it => {
+      if (!costApplies(it, S.viewYear, m)) return;
+      const a = parseInt(it.amount) || 0;
+      rowExtraItems[it.cat] = (rowExtraItems[it.cat] || 0) + a;
+      if (it.type === 'income') { rowInc += a; extraEntInc += a; } else { rowTotalExp += a; extraEntExp += a; }
+    });
     const rowNet=rowInc-rowTotalExp;
     if (ad && ad.bal !== undefined) {
       bal = ad.bal;  // 엑셀 법인계좌 잔고 직접 사용
@@ -1226,6 +1235,31 @@ function renderExtraList() {
   list.innerHTML = html + '</tbody></table></div>';
 }
 
+
+const CI_GROUPS = [
+  {el:'ci-income',  type:'income',  cats:[['short','가수금 입금'],['other','기타 수입']]},
+  {el:'ci-program', type:'expense', cats:[['dormfee','기숙사비'],['meals','급식비'],['promo','홍보 및 행사비']]},
+  {el:'ci-other',   type:'expense', cats:[['card','법인카드']]}
+];
+const costApplies = (it, y, m) => { const a=ymOf(it.start), b=ymOf(it.end), c=y*12+m; return a!=null && b!=null && c>=a && c<=b; };
+const ciOk = it => ymOf(it.start)!=null && ymOf(it.end)!=null && ymOf(it.end)>=ymOf(it.start) && (parseInt(it.amount)||0)!==0;
+function renderCostItems() {
+  const inp = 'background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:4px 6px;font-size:12px';
+  CI_GROUPS.forEach((g,gi) => {
+    const el = document.getElementById(g.el); if (!el) return;
+    const list = S.costItems.filter(it => g.cats.some(c => c[0]===it.cat));
+    el.innerHTML = list.map(it => \`<div data-ci="1" style="display:flex;align-items:center;gap:4px;padding:5px 0 5px 6px;border-bottom:1px solid #1e2135;\${ciOk(it)?'':'border-left:2px solid #f87171'}">
+      <select style="\${inp};width:96px" onchange="costItemSet('\${it.id}','cat',this.value,this)">\${g.cats.map(c=>\`<option value="\${c[0]}"\${c[0]===it.cat?' selected':''}>\${c[1]}</option>\`).join('')}</select>
+      \${numInp(it.amount,'width:92px;text-align:right;'+inp,'월 금액',\`costItemSet('\${it.id}','amount',parseComma(this.value),this)\`)}<span class="cost-unit">원/월</span>
+      \${dateInp(it.start,'width:84px;'+inp,\`costItemSet('\${it.id}','start',this.value,this)\`)}~\${dateInp(it.end,'width:84px;'+inp,\`costItemSet('\${it.id}','end',this.value,this)\`)}
+      <button onclick="removeCostItem('\${it.id}')" style="background:#7f1d1d;border:1px solid #991b1b;color:#fca5a5;border-radius:5px;padding:3px 10px;font-size:11px;cursor:pointer">삭제</button></div>\`).join('')
+      + \`<div style="margin-top:6px;display:flex;align-items:center;gap:10px"><button onclick="addCostItem(\${gi})" style="padding:5px 12px;white-space:nowrap;background:#3b82f6;color:white;border:none;border-radius:6px;font-size:11px;cursor:pointer">+ 항목 추가</button><span style="font-size:10px;color:#64748b">월 금액과 시작·종료일을 모두 입력해야 해당 기간(종료월 포함)의 현금흐름에 반영됩니다<b style="color:#f87171"> (빨간 줄 = 미반영)</b> · 추가 항목: \${g.cats.map(c=>c[1]).join(', ')}</span></div>\`;
+  });
+}
+function costItemSet(id,k,v,el){ const it=S.costItems.find(x=>String(x.id)===String(id)); if(!it) return; it[k]=v; saveData(); render(); const row=el&&el.closest('[data-ci]'); if(row) row.style.borderLeft=ciOk(it)?'':'2px solid #f87171'; }
+function addCostItem(gi){ const g=CI_GROUPS[gi]; S.costItems.push({id:Date.now()+Math.floor(Math.random()*1000), type:g.type, cat:g.cats[0][0], amount:0, start:'', end:''}); saveData(); renderCostItems(); }
+function removeCostItem(id){ S.costItems=S.costItems.filter(x=>String(x.id)!==String(id)); saveData(); render(); renderCostItems(); }
+
 function renderFixedCost() {
   ['salary','teacher','tax','misc','car'].forEach(k=>{
     const el=document.getElementById('fc-'+k+'-wrap');
@@ -1250,7 +1284,7 @@ function renderFixedCost() {
   const icEl=document.getElementById('income-controls');
   if(icEl) icEl.innerHTML = [['annual_fee','연간 수업료 (1인당)'],['deposit','보증금 (1인당)']].map(([k,l])=>
     \`<div class="cost-row"><span style="color:#94a3b8;font-size:12px">\${l}</span><div style="display:flex;align-items:center">\${numInp(pv('t',k),INP_STYLE,'',\`setTuition('\${k}',parseComma(this.value))\`)}<span class="cost-unit">\${S.tuition[k].unit}</span></div></div>\`).join('');
-  renderRealestate(); renderStaff();
+  renderRealestate(); renderStaff(); renderCostItems();
 }
 
 function kwText(v) { return Array.isArray(v) ? v.join(',') : (typeof v === 'string' ? v : (v == null ? '' : String(v))); }
@@ -1954,6 +1988,7 @@ function saveData() {
       customIncRows: S.customIncRows,
       properties: S.properties,
       staff: S.staff,
+      costItems: S.costItems,
       viewYear: S.viewYear,
       yearData: S.yearData,
       settledMonths: S.settledMonths,
@@ -2016,6 +2051,7 @@ function loadData() {
       maintenance: 0
     }));
     if (Array.isArray(d.staff)) S.staff = d.staff;
+    if (Array.isArray(d.costItems)) S.costItems = d.costItems;
     if (d.viewYear) S.viewYear = d.viewYear;
     if (d.yearData) { S.yearData = Object.assign({}, S.yearData, d.yearData); }
     if (d.settledMonths) {
