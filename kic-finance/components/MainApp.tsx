@@ -1,5 +1,5 @@
 'use client'
-// build: 20261212-v88-planfont12
+// build: 20261212-v89-nwadj
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -941,7 +941,7 @@ function renderNetWorth(r, annualNet) {
   const y26 = Y===2026 ? S.tuition : ((S.yearData[2026]||{}).tuition ? {annual_fee:{val:S.yearData[2026].tuition.annual_fee}, deposit:{val:S.yearData[2026].tuition.deposit}} : S.tuition);
   const bal26 = Y===2026 ? r.rows[11].bal : S.nwBal2026;
   const re26 = S.properties.filter(p=>activeYM(p,2026,12)).reduce((a,p)=>a+(parseInt(p.deposit)||0),0);
-  const base = bal26==null ? null : bal26 + re26 - Math.round(9.5*y26.annual_fee.val) - 11*y26.deposit.val;
+  const base = bal26==null ? null : bal26 + re26 - Math.round(9.5*y26.annual_fee.val) - 11*y26.deposit.val - 500000000;
   let nw = null, note = '';
   if (Y < 2026) note = '2026년부터 계산됩니다.';
   else if (base==null) note = '2026년 화면을 한 번 열어야 계산됩니다.';
