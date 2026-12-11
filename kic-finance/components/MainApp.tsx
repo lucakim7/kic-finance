@@ -1,5 +1,5 @@
 'use client'
-// build: 20261211-v76-maint
+// build: 20261211-v77-noadd
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -1255,7 +1255,7 @@ function renderCostItems() {
       \${numInp(it.amount,'width:92px;text-align:right;'+inp,'월 금액',\`costItemSet('\${it.id}','amount',parseComma(this.value),this)\`)}<span class="cost-unit">원/월</span>
       \${dateInp(it.start,'width:84px;'+inp,\`costItemSet('\${it.id}','start',this.value,this)\`)}~\${dateInp(it.end,'width:84px;'+inp,\`costItemSet('\${it.id}','end',this.value,this)\`)}
       <button onclick="removeCostItem('\${it.id}')" style="background:#7f1d1d;border:1px solid #991b1b;color:#fca5a5;border-radius:5px;padding:3px 10px;font-size:11px;cursor:pointer">삭제</button></div>\`).join('')
-      + \`<div style="margin-top:6px;display:flex;align-items:center;gap:10px"><button onclick="addCostItem(\${gi})" style="padding:5px 12px;white-space:nowrap;background:#3b82f6;color:white;border:none;border-radius:6px;font-size:11px;cursor:pointer">+ 항목 추가</button><span style="font-size:10px;color:#64748b">월 금액과 시작·종료일을 모두 입력해야 해당 기간(종료월 포함)의 현금흐름에 반영됩니다<b style="color:#f87171"> (빨간 줄 = 미반영)</b> · 추가 항목: \${g.cats.map(c=>c[1]).join(', ')}</span></div>\`;
+;
   });
 }
 function costItemSet(id,k,v,el){ const it=S.costItems.find(x=>String(x.id)===String(id)); if(!it) return; it[k]=v; saveData(); render(); const row=el&&el.closest('[data-ci]'); if(row) row.style.borderLeft=ciOk(it)?'':'2px solid #f87171'; }
