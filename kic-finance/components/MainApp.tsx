@@ -1,5 +1,5 @@
 'use client'
-// build: 20261212-v85-networth
+// build: 20261212-v86-cards
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -238,7 +238,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
   <div class="db-layout">
     <div class="dash-split">
     <div style="display:flex;gap:14px;align-items:flex-start">
-    <div class="card" id="db-networth" style="width:250px;flex:none"></div>
+    <div id="db-networth" style="width:210px;flex:none"></div>
     <div class="card">
       <div class="card-title">📅 연간 계획</div>
       <div style="margin-bottom:10px">
@@ -937,28 +937,24 @@ function renderMain(r) {
 function renderNetWorth(r, annualNet) {
   const el = document.getElementById('db-networth'); if (!el) return;
   const Y = S.viewYear;
-  const line = (lbl, v, cls, sign) => \`<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #2d3148;font-size:12px"><span style="color:#94a3b8">\${lbl}</span><b class="\${cls||''}" style="white-space:nowrap">\${sign||(v<0?'-':'')}\${Math.abs(v).toLocaleString()}원</b></div>\`;
+  const card = (lbl, v, cls, note) => \`<div class="sum-card"><div class="lbl">\${lbl}</div>\${v==null?\`<div style="font-size:12px;color:#fbbf24">\${note}</div>\`:\`<div class="val \${cls}" style="font-size:18px;white-space:nowrap">\${v.toLocaleString()}원</div>\`}</div>\`;
   const y26 = Y===2026 ? S.tuition : ((S.yearData[2026]||{}).tuition ? {annual_fee:{val:S.yearData[2026].tuition.annual_fee}, deposit:{val:S.yearData[2026].tuition.deposit}} : S.tuition);
   const bal26 = Y===2026 ? r.rows[11].bal : S.nwBal2026;
   const re26 = S.properties.filter(p=>activeYM(p,2026,12)).reduce((a,p)=>a+(parseInt(p.deposit)||0),0);
-  const tu26 = Math.round(9.5*y26.annual_fee.val), dp26 = 11*y26.deposit.val;
-  const base = bal26==null ? null : bal26 + re26 - tu26 - dp26;
-  let html = \`<div class="card-title">🏦 순자산 <span style="font-size:10px;font-weight:400;color:#64748b">(\${Y}년 말 기준)</span></div>\`;
-  if (Y < 2026) html += '<div style="font-size:12px;color:#64748b">2026년부터 계산됩니다.</div>';
-  else if (Y === 2026) {
-    html += base==null ? '<div style="font-size:12px;color:#64748b">계산 중...</div>'
-      : line('연말 잔고', bal26, bal26<0?'red':'blue')+line('부동산 보증금', re26, 'blue', '+')+line('9.5명 학비', tu26, 'red', '−')+line('11명 보증금', dp26, 'red', '−')
-        +\`<div style="display:flex;justify-content:space-between;gap:8px;padding:10px 0 2px;font-size:13px"><span style="color:#e2e8f0;font-weight:700">순자산</span><b class="\${base>=0?'green':'red'}" style="white-space:nowrap">\${base.toLocaleString()}원</b></div>\`;
-  } else {
-    let nw = base, miss = [];
-    for (let y=2027; y<=Y; y++) { if (y===Y) { if (nw!=null) nw += annualNet; } else if (S.yearNet[y]==null) miss.push(y); else if (nw!=null) nw += S.yearNet[y]; }
-    const prev = nw==null ? null : nw - annualNet;
-    if (base==null || miss.length) html += \`<div style="font-size:12px;color:#fbbf24">\${base==null?'2026년 ':''}\${miss.map(y=>y+'년 ').join('')}화면을 한 번 열어야 계산됩니다.</div>\`;
-    else html += line('전년 순자산', prev, prev<0?'red':'blue')+line('연간 총 매출', r.bizInc, 'green', '+')+line('연간 총 지출', r.bizExp, 'red', '−')
-      +\`<div style="display:flex;justify-content:space-between;gap:8px;padding:10px 0 2px;font-size:13px"><span style="color:#e2e8f0;font-weight:700">순자산</span><b class="\${nw>=0?'green':'red'}" style="white-space:nowrap">\${nw.toLocaleString()}원</b></div>\`;
+  const base = bal26==null ? null : bal26 + re26 - Math.round(9.5*y26.annual_fee.val) - 11*y26.deposit.val;
+  let nw = null, note = '';
+  if (Y < 2026) note = '2026년부터 계산됩니다.';
+  else if (base==null) note = '2026년 화면을 한 번 열어야 계산됩니다.';
+  else if (Y === 2026) nw = base;
+  else {
+    nw = base; const miss = [];
+    for (let y=2027; y<=Y; y++) { if (y===Y) nw += annualNet; else if (S.yearNet[y]==null) miss.push(y); else nw += S.yearNet[y]; }
+    if (miss.length) { nw = null; note = miss.join('·')+'년 화면을 한 번 열어야 계산됩니다.'; }
   }
-  html += '<div style="margin-top:8px;font-size:10px;color:#64748b;line-height:1.5">2026년 = 연말 잔고 + 부동산 보증금 − 9.5명 학비 − 11명 보증금<br>이후 = 전년 순자산 + 연간 총 매출 − 연간 총 지출</div>';
-  el.innerHTML = html;
+  el.innerHTML = \`<div style="display:flex;flex-direction:column;gap:10px">\`
+    + card('총 수입', r.bizInc, 'green') + card('총 지출', r.bizExp, 'red')
+    + card('올해 순이익', annualNet, annualNet>=0?'green':'red')
+    + card(\`순자산 <span style="font-size:10px;color:#64748b">(\${Y}년 말)</span>\`, nw, nw!=null&&nw<0?'red':'blue', note) + \`</div>\`;
 }
 
 function renderDashboard(r) {
