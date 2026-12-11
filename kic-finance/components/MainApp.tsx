@@ -1,5 +1,5 @@
 'use client'
-// build: 20261211-v84-q1
+// build: 20261212-v85-networth
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -236,8 +236,9 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
 <!-- 대시보드 -->
 <div id="tab-dashboard" class="panel active">
   <div class="db-layout">
-    <div class="grid-4" id="db-cards"></div>
     <div class="dash-split">
+    <div style="display:flex;gap:14px;align-items:flex-start">
+    <div class="card" id="db-networth" style="width:250px;flex:none"></div>
     <div class="card">
       <div class="card-title">📅 연간 계획</div>
       <div style="margin-bottom:10px">
@@ -250,6 +251,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
     
       </div>
       <div id="db-bep" style="overflow-x:auto"></div>
+    </div>
     </div>
     <div class="side-col">
       <div class="sa" style="display:flex;flex-direction:column;gap:14px">
@@ -281,16 +283,6 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
           </tbody>
         </table>
         <div style="display:flex;align-items:center;gap:8px;margin-top:8px"><button onclick="saveGrades()" style="background:#10b981;color:white;border:none;border-radius:5px;padding:6px 18px;font-size:12px;cursor:pointer;font-weight:700;white-space:nowrap;flex:none">💾 저장</button><span id="grade-save-status" style="font-size:10px;color:#94a3b8"></span></div>
-      </div>
-      </div>
-      <div class="card">
-      <div class="stat-row">
-        <div class="stat-card"><div class="label">총 재학생</div><div class="value blue" id="stat-total">-</div></div>
-        <div class="stat-card"><div class="label">손익분기</div><div class="value yellow" id="stat-bep">-</div></div>
-      </div>
-      <div class="stat-row">
-        <div class="stat-card"><div class="label">연간 순현금(예측)</div><div class="value" id="stat-net">-</div></div>
-        <div class="stat-card"><div class="label">실적 반영 월</div><div class="value" id="stat-actual-months">-</div></div>
       </div>
       </div>
       <div class="card"><div class="card-title">💰 보증금 현황</div><div id="db-chart" style="overflow-x:auto"></div></div>
@@ -615,6 +607,8 @@ const S = {
   monthEndBalances: {},
   staff: [],
   costItems: [],
+  nwBal2026: null,
+  yearNet: {},
   properties: [
     {name:'사무실', type:'office', deposit:0, monthly_rent:13000000, maintenance:0},
   ],
@@ -805,9 +799,11 @@ function calc() {
     Object.entries(rowExtraItems).forEach(([k, v]) => { rows[rows.length-1][k] = (rows[rows.length-1][k] || 0) + v; });
   }
   (S.yearEnd=S.yearEnd||{})[S.viewYear]=rows[11].bal;
+  if (S.viewYear===2026) S.nwBal2026=rows[11].bal;
   const sm = (f) => rows.reduce((a,x)=>a+(f(x)||0),0);
   const bizInc = totalInc - sm(x=>x.short) - sm(x=>x.dep) - sm(x=>x.eventInc);
   const bizExp = totalExp - sm(x=>x.refund) - sm(x=>x.eventExp);
+  S.yearNet[S.viewYear]=bizInc-bizExp;
   return { rows, totalInc, totalExp, bizInc, bizExp, annualNet:bizInc-bizExp, finalBal:rows[11].bal };
 }
 
@@ -938,6 +934,33 @@ function renderMain(r) {
 }
 
 
+function renderNetWorth(r, annualNet) {
+  const el = document.getElementById('db-networth'); if (!el) return;
+  const Y = S.viewYear;
+  const line = (lbl, v, cls, sign) => \`<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #2d3148;font-size:12px"><span style="color:#94a3b8">\${lbl}</span><b class="\${cls||''}" style="white-space:nowrap">\${sign||(v<0?'-':'')}\${Math.abs(v).toLocaleString()}원</b></div>\`;
+  const y26 = Y===2026 ? S.tuition : ((S.yearData[2026]||{}).tuition ? {annual_fee:{val:S.yearData[2026].tuition.annual_fee}, deposit:{val:S.yearData[2026].tuition.deposit}} : S.tuition);
+  const bal26 = Y===2026 ? r.rows[11].bal : S.nwBal2026;
+  const re26 = S.properties.filter(p=>activeYM(p,2026,12)).reduce((a,p)=>a+(parseInt(p.deposit)||0),0);
+  const tu26 = Math.round(9.5*y26.annual_fee.val), dp26 = 11*y26.deposit.val;
+  const base = bal26==null ? null : bal26 + re26 - tu26 - dp26;
+  let html = \`<div class="card-title">🏦 순자산 <span style="font-size:10px;font-weight:400;color:#64748b">(\${Y}년 말 기준)</span></div>\`;
+  if (Y < 2026) html += '<div style="font-size:12px;color:#64748b">2026년부터 계산됩니다.</div>';
+  else if (Y === 2026) {
+    html += base==null ? '<div style="font-size:12px;color:#64748b">계산 중...</div>'
+      : line('연말 잔고', bal26, bal26<0?'red':'blue')+line('부동산 보증금', re26, 'blue', '+')+line('9.5명 학비', tu26, 'red', '−')+line('11명 보증금', dp26, 'red', '−')
+        +\`<div style="display:flex;justify-content:space-between;gap:8px;padding:10px 0 2px;font-size:13px"><span style="color:#e2e8f0;font-weight:700">순자산</span><b class="\${base>=0?'green':'red'}" style="white-space:nowrap">\${base.toLocaleString()}원</b></div>\`;
+  } else {
+    let nw = base, miss = [];
+    for (let y=2027; y<=Y; y++) { if (y===Y) { if (nw!=null) nw += annualNet; } else if (S.yearNet[y]==null) miss.push(y); else if (nw!=null) nw += S.yearNet[y]; }
+    const prev = nw==null ? null : nw - annualNet;
+    if (base==null || miss.length) html += \`<div style="font-size:12px;color:#fbbf24">\${base==null?'2026년 ':''}\${miss.map(y=>y+'년 ').join('')}화면을 한 번 열어야 계산됩니다.</div>\`;
+    else html += line('전년 순자산', prev, prev<0?'red':'blue')+line('연간 총 매출', r.bizInc, 'green', '+')+line('연간 총 지출', r.bizExp, 'red', '−')
+      +\`<div style="display:flex;justify-content:space-between;gap:8px;padding:10px 0 2px;font-size:13px"><span style="color:#e2e8f0;font-weight:700">순자산</span><b class="\${nw>=0?'green':'red'}" style="white-space:nowrap">\${nw.toLocaleString()}원</b></div>\`;
+  }
+  html += '<div style="margin-top:8px;font-size:10px;color:#64748b;line-height:1.5">2026년 = 연말 잔고 + 부동산 보증금 − 9.5명 학비 − 11명 보증금<br>이후 = 전년 순자산 + 연간 총 매출 − 연간 총 지출</div>';
+  el.innerHTML = html;
+}
+
 function renderDashboard(r) {
   const annualNet = r.bizInc - r.bizExp;
   const reDep = S.properties.reduce((s,p)=>s+(parseInt(p.deposit)||0), 0);
@@ -947,15 +970,7 @@ function renderDashboard(r) {
   const stuDep = S.tuition.deposit.val * stuCnt;
   const totalDep = reDep + stuDep;
 
-  document.getElementById('db-cards').innerHTML=\`
-    <div class="sum-card"><div class="lbl">연간 총 매출</div><div class="val green">\${fmtA(r.bizInc)}원</div></div>
-    <div class="sum-card"><div class="lbl">연간 총 지출</div><div class="val red">\${fmtA(r.bizExp)}원</div></div>
-    <div class="sum-card"><div class="lbl">올해 예상 순이익</div><div class="val \${annualNet>=0?'green':'red'}">\${fmtA(annualNet)}원</div></div>
-    <div class="sum-card">
-      <div class="lbl">보증금 총액</div>
-      <div class="val blue">\${fmtA(totalDep)}원</div>
-      <div style="margin-top:5px;font-size:11px;color:#64748b">부동산 \${fmtA(reDep)}원 &nbsp;│&nbsp; 학생 \${fmtA(stuDep)}원</div>
-    </div>\`;
+  renderNetWorth(r, annualNet);
 
   let planRows = '';
   r.rows.forEach((row, i) => {
@@ -1972,6 +1987,8 @@ function saveData() {
       properties: S.properties,
       staff: S.staff,
       costItems: S.costItems,
+      nwBal2026: S.nwBal2026,
+      yearNet: S.yearNet,
       viewYear: S.viewYear,
       yearData: S.yearData,
       settledMonths: S.settledMonths,
@@ -2035,6 +2052,8 @@ function loadData() {
     }));
     if (Array.isArray(d.staff)) S.staff = d.staff;
     if (Array.isArray(d.costItems)) S.costItems = d.costItems;
+    if (d.nwBal2026 != null) S.nwBal2026 = d.nwBal2026;
+    if (d.yearNet) S.yearNet = d.yearNet;
     if (d.viewYear) S.viewYear = d.viewYear;
     if (d.yearData) { S.yearData = Object.assign({}, S.yearData, d.yearData); }
     if (d.settledMonths) {
