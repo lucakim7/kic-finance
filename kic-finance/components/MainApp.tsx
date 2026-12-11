@@ -1,5 +1,5 @@
 'use client'
-// build: 20261211-v78-flat
+// build: 20261211-v79-noextra
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -752,8 +752,7 @@ function calc() {
       rowTax=c.tax.val; rowTeacher=hasTeacher?c.teacher.val:0;
       rowOffice=officeRentCalc+rentAdj; rowMeals=0;
       rowTuition=tuition; rowRefund=refund;
-      const extraExp = (S.extraExpense[m]||{}).amount || 0;
-      rowTotalExp=fixed+tuition+refund+rowEventExp+extraExp;
+      rowTotalExp=fixed+tuition+refund+rowEventExp;
     }
 
     const rowExtraInc = !ad ? ensureEIA(m).reduce((s,x)=>s+(x.amount||0),0) : 0;
@@ -923,14 +922,6 @@ function renderMain(r) {
   if (R.some(row=>row.eventExp>0)) {
     bodyHtml += \`<tr>\${td('이벤트지출')}\${R.map(row=>\`<td class="\${row.eventExp>0?'cell-expense':''}" style="color:#fb923c">\${row.eventExp>0?fmt(row.eventExp):'-'}</td>\`).join('')}\${td(fmt(R.reduce((s,x)=>s+x.eventExp,0)),'cell-expense')}</tr>\`;
   }
-  bodyHtml += \`<tr>\${td('추가지출 ✏️')}\${R.map((row,i)=>{
-    const m=i+1;
-    const ee = S.extraExpense[m]||{};
-    const adv = row.advance||0;
-    const v = (row.isActual?0:(ee.amount||0)) + adv; const lbl = row.isActual ? '' : (ee.label||'');
-    if (row.isActual) return \`<td style="\${adv>0?'color:#fb923c':'color:#64748b'}">\${adv>0?\`<div style='font-size:11px'>\${fmt(adv)}</div><div style='font-size:10px;color:#94a3b8'>\${lbl}</div>\`:'-'}</td>\`;
-    return \`<td style="cursor:pointer;\${v>0?'color:#fb923c':''}" onclick="editExtraExpense(\${m},this)" title="클릭: 추가 지출 입력">\${v>0?\`<div style='font-size:11px'>\${fmt(v)}</div><div style='font-size:10px;color:#94a3b8'>\${lbl}</div>\`:'<span style=\\'color:#475569;font-size:10px\\'>+ 입력</span>'}</td>\`;
-  }).join('')}\${td(fmt(Object.values(S.extraExpense).reduce((s,x)=>s+(x.amount||0),0)+R.reduce((s,x)=>s+(x.advance||0),0)),'cell-expense')}</tr>\`;
 
   bodyHtml += \`<tr class="sum-row">\${td('지출합계')}\${R.map(row=>\`<td class="cell-expense">\${fmt(row.totalExp)}</td>\`).join('')}\${td(fmt(r.totalExp),'cell-expense')}</tr>\`;
 
