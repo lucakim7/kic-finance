@@ -1,5 +1,5 @@
 'use client'
-// build: 20261212-v92-spacing
+// build: 20261212-v93-fcbar
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -380,7 +380,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
 <!-- 비용 현황 -->
 <div id="tab-fixedcost" class="panel">
   <div class="cost-panel">
-    <div style="position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;margin-bottom:10px;padding:8px 12px;background:#1a1d2e;border:1px solid #2d3148;border-radius:8px"><button id="fc-save-btn" onclick="saveAll()" style="padding:8px 22px;background:#10b981;color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer">💾 저장</button><span id="fc-save-msg" style="font-size:12px;color:#94a3b8">모든 값이 저장되어 있습니다.</span><span style="display:flex;align-items:center;gap:6px;margin-left:auto"><button onclick="fcYear(-1)" style="background:#334155;border:1px solid #475569;color:#e2e8f0;border-radius:5px;padding:4px 10px;font-size:12px;cursor:pointer">◀</button><b id="fc-year-label" style="font-size:13px;color:#e2e8f0;min-width:64px;text-align:center"></b><button onclick="fcYear(1)" style="background:#334155;border:1px solid #475569;color:#e2e8f0;border-radius:5px;padding:4px 10px;font-size:12px;cursor:pointer">▶</button></span></div>
+    <div style="position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;margin-bottom:10px;padding:8px 12px;background:#1a1d2e;border:1px solid #2d3148;border-radius:8px"><button id="fc-save-btn" onclick="saveAll()" style="padding:8px 22px;background:#10b981;color:#fff;border:none;border-radius:7px;font-size:13px;font-weight:700;cursor:pointer">💾 저장</button><span id="fc-save-msg" style="font-size:12px;color:#94a3b8">모든 값이 저장되어 있습니다.</span><span style="display:flex;align-items:center;gap:6px;order:-1;margin-right:14px"><button onclick="fcYear(-1)" style="background:#334155;border:1px solid #475569;color:#e2e8f0;border-radius:5px;padding:4px 10px;font-size:12px;cursor:pointer">◀</button><b id="fc-year-label" style="font-size:13px;color:#e2e8f0;min-width:64px;text-align:center"></b><button onclick="fcYear(1)" style="background:#334155;border:1px solid #475569;color:#e2e8f0;border-radius:5px;padding:4px 10px;font-size:12px;cursor:pointer">▶</button></span></div>
     <div style="font-size:11px;color:#64748b;margin-bottom:10px;padding:8px 12px;background:#1a1d2e;border-left:3px solid #60a5fa;border-radius:4px">ℹ／ 이 탭의 수치는 예측용 대략값입니다. 실적 업로드 탭에서 엑셀 데이터를 넣으면 실제 값으로 확정됩니다.</div>
     <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">
     <div style="flex:0.8 1 340px;min-width:0;display:flex;flex-direction:column;gap:16px">
