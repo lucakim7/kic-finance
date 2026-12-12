@@ -1,5 +1,5 @@
 'use client'
-// build: 20261212-v89-nwadj
+// build: 20261212-v90-layout
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -194,6 +194,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
 .plan-table th,.plan-table td{border-left:1px solid #2d3148}
 .plan-table th:first-child,.plan-table td:first-child{border-left:none}
 .plan-table th:nth-child(2),.plan-table td:nth-child(2),.plan-table th:nth-child(3),.plan-table td:nth-child(3),.plan-table th:nth-child(4),.plan-table td:nth-child(4){border-left:2px solid #475569}
+.dash-main{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}.dm-left{display:flex;flex-direction:column;gap:14px;width:340px;flex:none}.dm-right{display:flex;flex-direction:column;gap:14px;flex:none}
 .dash-split{display:grid;grid-template-columns:max-content minmax(640px,720px);gap:14px;align-items:start;justify-content:start}
 .side-col{display:grid;grid-template-columns:repeat(2,minmax(300px,1fr));grid-template-areas:"a b" "a c";gap:14px;align-items:start}
 .sa{grid-area:a}.sb{grid-area:b}.sc{grid-area:c}
@@ -236,25 +237,9 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
 <!-- 대시보드 -->
 <div id="tab-dashboard" class="panel active">
   <div class="db-layout">
-    <div class="dash-split">
-    <div style="display:flex;gap:14px;align-items:flex-start">
-    <div id="db-networth" style="width:210px;flex:none"></div>
-    <div class="card">
-      <div class="card-title">📅 연간 계획</div>
-      <div style="margin-bottom:10px">
-      <div style="display:flex;gap:8px;margin-top:4px">
-        <button class="btn-promote" style="background:linear-gradient(135deg,#374151,#4b5563)" onclick="changeYear(-1)">◀ 작년</button>
-        <div id="year-display" style="display:flex;align-items:center;justify-content:center;min-width:60px;font-size:14px;font-weight:700;color:#e2e8f0"></div>
-        <button class="btn-promote" style="background:linear-gradient(135deg,#3b82f6,#6366f1)" onclick="changeYear(1)">내년 ▶</button>
-      </div>
-      <button onclick="goThisYear()" id="btn-this-year" style="display:none;margin-top:6px;width:100%;padding:5px;border:1px solid #334155;border-radius:5px;background:transparent;color:#fbbf24;cursor:pointer;font-size:11px">🏠 올해로</button>
-    
-      </div>
-      <div id="db-bep" style="overflow-x:auto"></div>
-    </div>
-    </div>
-    <div class="side-col">
-      <div class="sa" style="display:flex;flex-direction:column;gap:14px">
+    <div id="db-networth"></div>
+    <div class="dash-main">
+      <div class="dm-left">
       <div class="card">
       <div>
         <div style="font-size:12px;font-weight:700;color:#e2e8f0;margin-bottom:8px">🆕 신규 입학생 <span style="font-size:10px;font-weight:400;color:#94a3b8">(아래 학년별 인원에 포함된 인원)</span></div>
@@ -285,9 +270,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
         <div style="display:flex;align-items:center;gap:8px;margin-top:8px"><button onclick="saveGrades()" style="background:#10b981;color:white;border:none;border-radius:5px;padding:6px 18px;font-size:12px;cursor:pointer;font-weight:700;white-space:nowrap;flex:none">💾 저장</button><span id="grade-save-status" style="font-size:10px;color:#94a3b8"></span></div>
       </div>
       </div>
-      <div class="card"><div class="card-title">💰 보증금 현황</div><div id="db-chart" style="overflow-x:auto"></div></div>
-      </div>
-      <div class="card sb">
+      <div class="card">
         <div style="font-size:12px;font-weight:700;color:#e2e8f0;margin-bottom:8px">➕ 추가 입력 (수입/지출)</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px">
           <label style="font-size:10px;color:#94a3b8">시작월<select id="ex-month" onchange="syncExEnd()" style="background:#252840;border:1px solid #3d4166;border-radius:5px;color:#e2e8f0;padding:5px 6px;font-size:11px;width:100%;margin-top:2px"><option value="1">1월</option><option value="2">2월</option><option value="3">3월</option><option value="4">4월</option><option value="5">5월</option><option value="6">6월</option><option value="7">7월</option><option value="8">8월</option><option value="9">9월</option><option value="10">10월</option><option value="11">11월</option><option value="12">12월</option></select></label>
@@ -305,8 +288,24 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
         <button onclick="addExtra()" style="margin-top:6px;width:100%;background:#3b82f6;color:white;border:none;border-radius:5px;padding:7px;font-size:12px;cursor:pointer;font-weight:600">+ 추가</button>
         <div id="extra-list" style="margin-top:8px"></div>
       </div>
-      <div class="card sc"><div class="card-title">⚠️ 특이사항</div><div id="db-alerts"></div></div>
+      </div>
+      <div class="dm-right">
+    <div class="card">
+      <div class="card-title">📅 연간 계획</div>
+      <div style="margin-bottom:10px">
+      <div style="display:flex;gap:8px;margin-top:4px">
+        <button class="btn-promote" style="background:linear-gradient(135deg,#374151,#4b5563)" onclick="changeYear(-1)">◀ 작년</button>
+        <div id="year-display" style="display:flex;align-items:center;justify-content:center;min-width:60px;font-size:14px;font-weight:700;color:#e2e8f0"></div>
+        <button class="btn-promote" style="background:linear-gradient(135deg,#3b82f6,#6366f1)" onclick="changeYear(1)">내년 ▶</button>
+      </div>
+      <button onclick="goThisYear()" id="btn-this-year" style="display:none;margin-top:6px;width:100%;padding:5px;border:1px solid #334155;border-radius:5px;background:transparent;color:#fbbf24;cursor:pointer;font-size:11px">🏠 올해로</button>
+    
+      </div>
+      <div id="db-bep" style="overflow-x:auto"></div>
     </div>
+      <div class="card"><div class="card-title">⚠️ 특이사항</div><div id="db-alerts"></div></div>
+      <div class="card"><div class="card-title">💰 보증금 현황</div><div id="db-chart" style="overflow-x:auto"></div></div>
+      </div>
     </div>
   </div>
 </div>
@@ -951,7 +950,7 @@ function renderNetWorth(r, annualNet) {
     for (let y=2027; y<=Y; y++) { if (y===Y) nw += annualNet; else if (S.yearNet[y]==null) miss.push(y); else nw += S.yearNet[y]; }
     if (miss.length) { nw = null; note = miss.join('·')+'년 화면을 한 번 열어야 계산됩니다.'; }
   }
-  el.innerHTML = \`<div style="display:flex;flex-direction:column;gap:10px">\`
+  el.innerHTML = \`<div style="display:grid;grid-template-columns:repeat(4,minmax(150px,230px));gap:10px;margin-bottom:14px">\`
     + card('총 수입', r.bizInc, 'green') + card('총 지출', r.bizExp, 'red')
     + card('올해 순이익', annualNet, annualNet>=0?'green':'red')
     + card(\`순자산 <span style="font-size:10px;color:#64748b">(\${Y}년 말)</span>\`, nw, nw!=null&&nw<0?'red':'blue', note) + \`</div>\`;
