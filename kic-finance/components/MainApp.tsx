@@ -1,5 +1,5 @@
 'use client'
-// build: 20261212-v94-stuchart
+// build: 20261212-v95-chartright
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -194,7 +194,7 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
 .plan-table th,.plan-table td{border-left:1px solid #2d3148}
 .plan-table th:first-child,.plan-table td:first-child{border-left:none}
 .plan-table th:nth-child(2),.plan-table td:nth-child(2),.plan-table th:nth-child(3),.plan-table td:nth-child(3),.plan-table th:nth-child(4),.plan-table td:nth-child(4){border-left:2px solid #475569}
-.dash-main{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}.dm-left{display:flex;flex-direction:column;gap:14px;width:340px;flex:none}.dm-dep{width:340px;flex:none;display:flex;flex-direction:column;gap:14px}.dm-right{display:flex;flex-direction:column;gap:14px;flex:none}
+.dash-main{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}.dm-left{display:flex;flex-direction:column;gap:14px;width:340px;flex:none}.dm-chart{width:420px;flex:none}.dm-dep{width:340px;flex:none;display:flex;flex-direction:column;gap:14px}.dm-right{display:flex;flex-direction:column;gap:14px;flex:none}
 .dash-split{display:grid;grid-template-columns:max-content minmax(640px,720px);gap:14px;align-items:start;justify-content:start}
 .side-col{display:grid;grid-template-columns:repeat(2,minmax(300px,1fr));grid-template-areas:"a b" "a c";gap:14px;align-items:start}
 .sa{grid-area:a}.sb{grid-area:b}.sc{grid-area:c}
@@ -303,11 +303,13 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
       </div>
       <div id="db-bep" style="overflow-x:auto"></div>
     </div>
-    <div class="card"><div class="card-title">📊 학기별 입학 · 총 학생 인원 <span style="font-size:10px;font-weight:400;color:#64748b">(막대 = 신규 입학, 선 = 총 인원)</span></div><div id="stu-chart"></div></div>
       </div>
       <div class="dm-dep">
       <div class="card"><div class="card-title">💰 보증금 현황</div><div id="db-chart" style="overflow-x:auto"></div></div>
       <div class="card"><div class="card-title">⚠️ 특이사항</div><div id="db-alerts"></div></div>
+      </div>
+      <div class="dm-chart">
+    <div class="card"><div class="card-title">📊 입학 · 총 학생 인원 (6월 말 · 12월 말) <span style="font-size:10px;font-weight:400;color:#64748b">(막대 = 신규 입학, 선 = 총 인원)</span></div><div id="stu-chart"></div></div>
       </div>
     </div>
   </div>
@@ -967,7 +969,7 @@ function renderStuChart() {
     const st = y===S.viewYear ? S.students : (S.yearData[y]||{}).students; if (!st) return;
     const all = ['g1_mar','g1_sep','g2_mar','g2_sep','g3_mar','g3_sep'].reduce((a,k)=>a+v(st[k]),0);
     const n1 = v(st.new_mar), n2 = v(st.new_sep);
-    pts.push({l:String(y).slice(2)+'-1', n:n1, t:all-n2}, {l:String(y).slice(2)+'-2', n:n2, t:all});
+    pts.push({l:String(y).slice(2)+'.6말', n:n1, t:all-n2}, {l:String(y).slice(2)+'.12말', n:n2, t:all});
   });
   if (!pts.length) { el.innerHTML=''; return; }
   const W=400,H=230,L=30,R=10,T=22,B=34, pw=(W-L-R)/pts.length, max=Math.max(5,...pts.map(p=>Math.max(p.n,p.t))), step=max>40?10:(max>20?5:2), top=Math.ceil(max/step)*step;
@@ -977,7 +979,7 @@ function renderStuChart() {
   const bw=Math.min(22,pw*0.55);
   pts.forEach((p,i)=>{ g+=\`<rect x="\${X(i)-bw/2}" y="\${Y(p.n)}" width="\${bw}" height="\${Y(0)-Y(p.n)}" fill="#6366f1" rx="2"/>\`+(p.n?\`<text x="\${X(i)}" y="\${Y(p.n)-3}" text-anchor="middle" font-size="9" fill="#a5b4fc">\${p.n}</text>\`:'')+\`<text x="\${X(i)}" y="\${H-B+13}" text-anchor="middle" font-size="9" fill="#94a3b8">\${p.l}</text>\`; });
   g+=\`<polyline fill="none" stroke="#34d399" stroke-width="2" points="\${pts.map((p,i)=>X(i)+','+Y(p.t)).join(' ')}"/>\`+pts.map((p,i)=>\`<circle cx="\${X(i)}" cy="\${Y(p.t)}" r="3" fill="#34d399"/><text x="\${X(i)}" y="\${Y(p.t)-7}" text-anchor="middle" font-size="9" fill="#6ee7b7">\${p.t}</text>\`).join('');
-  g+=\`<text x="\${L}" y="\${H-5}" font-size="9" fill="#94a3b8">(연도-학기)  </text><rect x="\${W-150}" y="\${H-14}" width="9" height="9" fill="#6366f1"/><text x="\${W-138}" y="\${H-6}" font-size="9" fill="#a5b4fc">신규 입학</text><line x1="\${W-80}" x2="\${W-68}" y1="\${H-9}" y2="\${H-9}" stroke="#34d399" stroke-width="2"/><text x="\${W-64}" y="\${H-6}" font-size="9" fill="#6ee7b7">총 인원</text>\`;
+  g+=\`<text x="\${L}" y="\${H-5}" font-size="9" fill="#94a3b8">(6월 말: 1학기 / 12월 말: 2학기)</text><rect x="\${W-150}" y="\${H-14}" width="9" height="9" fill="#6366f1"/><text x="\${W-138}" y="\${H-6}" font-size="9" fill="#a5b4fc">신규 입학</text><line x1="\${W-80}" x2="\${W-68}" y1="\${H-9}" y2="\${H-9}" stroke="#34d399" stroke-width="2"/><text x="\${W-64}" y="\${H-6}" font-size="9" fill="#6ee7b7">총 인원</text>\`;
   el.innerHTML = \`<svg viewBox="0 0 \${W} \${H}" style="width:100%;max-width:560px;display:block">\${g}</svg>\`;
 }
 
