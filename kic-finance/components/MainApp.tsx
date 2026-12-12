@@ -1,5 +1,5 @@
 'use client'
-// build: 20261212-v91-dep
+// build: 20261212-v92-spacing
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -188,13 +188,13 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
 .bal-table tr:hover { background: rgba(255,255,255,.025); }
 
 .plan-table { width: auto; border-collapse: collapse; font-size: 12px; }
-.plan-table th { background: #252840; color: #94a3b8; padding: 5px 7px; text-align: center; font-size: 11px; border-bottom: 1px solid #3d4166; white-space: nowrap; }
-.plan-table td { padding: 5px 7px; text-align: right; border-bottom: 1px solid #1e2135; white-space: nowrap; font-size: 12px; }
+.plan-table th { background: #252840; color: #94a3b8; padding: 8px 11px; text-align: center; font-size: 11px; border-bottom: 1px solid #3d4166; white-space: nowrap; }
+.plan-table td { padding: 8px 11px; text-align: right; border-bottom: 1px solid #1e2135; white-space: nowrap; font-size: 12px; }
 .plan-table td:first-child { text-align: center; color: #94a3b8; }
 .plan-table th,.plan-table td{border-left:1px solid #2d3148}
 .plan-table th:first-child,.plan-table td:first-child{border-left:none}
 .plan-table th:nth-child(2),.plan-table td:nth-child(2),.plan-table th:nth-child(3),.plan-table td:nth-child(3),.plan-table th:nth-child(4),.plan-table td:nth-child(4){border-left:2px solid #475569}
-.dash-main{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}.dm-left{display:flex;flex-direction:column;gap:14px;width:340px;flex:none}.dm-dep{width:340px;flex:none}.dm-right{display:flex;flex-direction:column;gap:14px;flex:none}
+.dash-main{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}.dm-left{display:flex;flex-direction:column;gap:14px;width:340px;flex:none}.dm-dep{width:340px;flex:none;display:flex;flex-direction:column;gap:14px}.dm-right{display:flex;flex-direction:column;gap:14px;flex:none}
 .dash-split{display:grid;grid-template-columns:max-content minmax(640px,720px);gap:14px;align-items:start;justify-content:start}
 .side-col{display:grid;grid-template-columns:repeat(2,minmax(300px,1fr));grid-template-areas:"a b" "a c";gap:14px;align-items:start}
 .sa{grid-area:a}.sb{grid-area:b}.sc{grid-area:c}
@@ -303,10 +303,10 @@ tr.row-settled td { background: rgba(96,165,250,.04); }
       </div>
       <div id="db-bep" style="overflow-x:auto"></div>
     </div>
-      <div class="card"><div class="card-title">⚠️ 특이사항</div><div id="db-alerts"></div></div>
       </div>
       <div class="dm-dep">
       <div class="card"><div class="card-title">💰 보증금 현황</div><div id="db-chart" style="overflow-x:auto"></div></div>
+      <div class="card"><div class="card-title">⚠️ 특이사항</div><div id="db-alerts"></div></div>
       </div>
     </div>
   </div>
