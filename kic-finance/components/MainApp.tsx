@@ -1,5 +1,5 @@
 'use client'
-// build: 20261212-v97-tuition2
+// build: 20261212-v98-lock
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -691,6 +691,7 @@ function calc() {
     if (m===10){ ann+=t.annual_fee.val*(g3m+g2m+g1m); }
     return {dep, ann, total: dep+ann};
   }
+  // 🔒 잠금(사용자 확정): 1학기 납입 인원 = 전체 − 1학기 신규 − 2학기 신규 / 2학기 납입 인원 = 전체 − 2학기 신규. 사용자 컨펌 없이 변경 금지.
   function getTuition(m) {
     const N1=s.new_mar.val, N2=s.new_sep.val, all=g1m+g1s+g2m+g2s+g3m+g3s;
     let v=0;
