@@ -1,5 +1,5 @@
 'use client'
-// build: 20261212-v98-lock
+// build: 20261214-v99-histchart
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -966,7 +966,10 @@ function renderStuChart() {
   const el = document.getElementById('stu-chart'); if (!el) return;
   const v = o => (o && typeof o==='object' && 'val' in o) ? (o.val||0) : (o||0);
   const pts = [];
-  Object.keys(S.yearData).map(Number).concat([S.viewYear]).filter((y,i,a)=>a.indexOf(y)===i && y>=2026).sort((a,b)=>a-b).forEach(y=>{
+  // 2021-1~2026-2: 학생명단(학생인원.xlsx) 기준 [신규 입학, 재학생]
+  const HIST = {2021:[[7,7],[7,12]],2022:[[11,37],[14,36]],2023:[[22,42],[3,35]],2024:[[17,37],[1,34]],2025:[[10,27],[1,27]],2026:[[4,12],[2,12]]};
+  Object.keys(HIST).forEach(y=>HIST[y].forEach((h,i)=>pts.push({l:y+'년 '+(i+1)+'학기', s:i?'9월':'3월', n:h[0], t:h[1]})));
+  Object.keys(S.yearData).map(Number).concat([S.viewYear]).filter((y,i,a)=>a.indexOf(y)===i && y>=2027).sort((a,b)=>a-b).forEach(y=>{
     const st = y===S.viewYear ? S.students : (S.yearData[y]||{}).students; if (!st) return;
     const all = ['g1_mar','g1_sep','g2_mar','g2_sep','g3_mar','g3_sep'].reduce((a,k)=>a+v(st[k]),0);
     const n1 = v(st.new_mar), n2 = v(st.new_sep);
@@ -980,7 +983,7 @@ function renderStuChart() {
   let g='';
   for (let t=0;t<=top;t+=step) g+=\`<line x1="\${L}" x2="\${W-R}" y1="\${Y(t)}" y2="\${Y(t)}" stroke="#2d3148"/><text x="\${L-5}" y="\${Y(t)+3}" text-anchor="end" font-size="11" fill="#64748b">\${t}</text>\`;
   const bw=Math.min(22,pw*0.55);
-  pts.forEach((p,i)=>{ g+=\`<rect x="\${X(i)-bw/2}" y="\${Y(p.n)}" width="\${bw}" height="\${Y(0)-Y(p.n)}" fill="#6366f1" rx="2"/>\`+(p.n?\`<text x="\${X(i)}" y="\${Y(p.n)-3}" text-anchor="middle" font-size="11" fill="#a5b4fc">\${p.n}</text>\`:'')+\`<text x="\${X(i)}" y="\${H-B+15}" text-anchor="middle" font-size="11" fill="#cbd5e1">\${p.l.replace('년 ','년')}</text><text x="\${X(i)}" y="\${H-B+28}" text-anchor="middle" font-size="10" fill="#64748b">(\${p.s} 기준)</text>\`; });
+  pts.forEach((p,i)=>{ g+=\`<rect x="\${X(i)-bw/2}" y="\${Y(p.n)}" width="\${bw}" height="\${Y(0)-Y(p.n)}" fill="#6366f1" rx="2"/>\`+(p.n?\`<text x="\${X(i)}" y="\${Y(p.n)-3}" text-anchor="middle" font-size="11" fill="#a5b4fc">\${p.n}</text>\`:'')+\`<text x="\${X(i)}" y="\${H-B+15}" text-anchor="middle" font-size="11" fill="#cbd5e1">\${pts.length>8?p.l.slice(2,4)+'-'+p.l.slice(-3,-2):p.l.replace('년 ','년')}</text>\${pts.length>8?'':\`<text x="\${X(i)}" y="\${H-B+28}" text-anchor="middle" font-size="10" fill="#64748b">(\${p.s} 기준)</text>\`}\`; });
   g+=\`<polyline fill="none" stroke="#34d399" stroke-width="2" points="\${pts.map((p,i)=>X(i)+','+Y(p.t)).join(' ')}"/>\`+pts.map((p,i)=>\`<circle cx="\${X(i)}" cy="\${Y(p.t)}" r="4" fill="#34d399"/><text x="\${X(i)}" y="\${Y(p.t)-7}" text-anchor="middle" font-size="11" fill="#6ee7b7">\${p.t}</text>\`).join('');
   g+=\`<text x="\${L}" y="\${H-5}" font-size="11" fill="#94a3b8"></text><rect x="\${W-150}" y="\${H-14}" width="9" height="9" fill="#6366f1"/><text x="\${W-138}" y="\${H-6}" font-size="11" fill="#a5b4fc">신규 입학</text><line x1="\${W-80}" x2="\${W-68}" y1="\${H-9}" y2="\${H-9}" stroke="#34d399" stroke-width="2"/><text x="\${W-64}" y="\${H-6}" font-size="11" fill="#6ee7b7">총 인원</text>\`;
   el.innerHTML = \`<svg viewBox="0 0 \${W} \${H}" style="width:100%;max-width:none;display:block">\${g}</svg>\`;
