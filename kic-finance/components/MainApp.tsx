@@ -1,5 +1,5 @@
 'use client'
-// build: 20261214-v99-histchart
+// build: 20261214-v100-dualaxis
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -978,14 +978,16 @@ function renderStuChart() {
     if (new Date(y,8,1) <= now) pts.push({l:y+'년 2학기', s:'9월', n:n2, t:all});
   });
   if (!pts.length) { el.innerHTML=''; return; }
-  const W=500,H=330,L=34,R=12,T=26,B=52, pw=(W-L-R)/pts.length, max=Math.max(5,...pts.map(p=>Math.max(p.n,p.t))), step=max>40?10:(max>20?5:2), top=Math.ceil(max/step)*step;
-  const X=i=>L+pw*i+pw/2, Y=val=>T+(H-T-B)*(1-val/top);
+  const W=500,H=330,L=34,R=34,T=26,B=52, pw=(W-L-R)/pts.length;
+  const nice=m=>[1,2,5,10,20,50].find(st=>st*5>=m)||100;
+  const stN=nice(Math.max(...pts.map(p=>p.n))), stT=nice(Math.max(...pts.map(p=>p.t))), topN=stN*5, topT=stT*5;
+  const X=i=>L+pw*i+pw/2, YN=val=>T+(H-T-B)*(1-val/topN), YT=val=>T+(H-T-B)*(1-val/topT);
   let g='';
-  for (let t=0;t<=top;t+=step) g+=\`<line x1="\${L}" x2="\${W-R}" y1="\${Y(t)}" y2="\${Y(t)}" stroke="#2d3148"/><text x="\${L-5}" y="\${Y(t)+3}" text-anchor="end" font-size="11" fill="#64748b">\${t}</text>\`;
+  for (let k=0;k<=5;k++) g+=\`<line x1="\${L}" x2="\${W-R}" y1="\${YN(k*stN)}" y2="\${YN(k*stN)}" stroke="#2d3148"/><text x="\${L-5}" y="\${YN(k*stN)+3}" text-anchor="end" font-size="11" fill="#a5b4fc">\${k*stN}</text><text x="\${W-R+5}" y="\${YN(k*stN)+3}" font-size="11" fill="#6ee7b7">\${k*stT}</text>\`;
   const bw=Math.min(22,pw*0.55);
-  pts.forEach((p,i)=>{ g+=\`<rect x="\${X(i)-bw/2}" y="\${Y(p.n)}" width="\${bw}" height="\${Y(0)-Y(p.n)}" fill="#6366f1" rx="2"/>\`+(p.n?\`<text x="\${X(i)}" y="\${Y(p.n)-3}" text-anchor="middle" font-size="11" fill="#a5b4fc">\${p.n}</text>\`:'')+\`<text x="\${X(i)}" y="\${H-B+15}" text-anchor="middle" font-size="11" fill="#cbd5e1">\${pts.length>8?p.l.slice(2,4)+'-'+p.l.slice(-3,-2):p.l.replace('년 ','년')}</text>\${pts.length>8?'':\`<text x="\${X(i)}" y="\${H-B+28}" text-anchor="middle" font-size="10" fill="#64748b">(\${p.s} 기준)</text>\`}\`; });
-  g+=\`<polyline fill="none" stroke="#34d399" stroke-width="2" points="\${pts.map((p,i)=>X(i)+','+Y(p.t)).join(' ')}"/>\`+pts.map((p,i)=>\`<circle cx="\${X(i)}" cy="\${Y(p.t)}" r="4" fill="#34d399"/><text x="\${X(i)}" y="\${Y(p.t)-7}" text-anchor="middle" font-size="11" fill="#6ee7b7">\${p.t}</text>\`).join('');
-  g+=\`<text x="\${L}" y="\${H-5}" font-size="11" fill="#94a3b8"></text><rect x="\${W-150}" y="\${H-14}" width="9" height="9" fill="#6366f1"/><text x="\${W-138}" y="\${H-6}" font-size="11" fill="#a5b4fc">신규 입학</text><line x1="\${W-80}" x2="\${W-68}" y1="\${H-9}" y2="\${H-9}" stroke="#34d399" stroke-width="2"/><text x="\${W-64}" y="\${H-6}" font-size="11" fill="#6ee7b7">총 인원</text>\`;
+  pts.forEach((p,i)=>{ g+=\`<rect x="\${X(i)-bw/2}" y="\${YN(p.n)}" width="\${bw}" height="\${YN(0)-YN(p.n)}" fill="#6366f1" rx="2"/>\`+(p.n?\`<text x="\${X(i)}" y="\${YN(p.n)-3}" text-anchor="middle" font-size="11" fill="#a5b4fc">\${p.n}</text>\`:'')+\`<text x="\${X(i)}" y="\${H-B+15}" text-anchor="middle" font-size="11" fill="#cbd5e1">\${pts.length>8?p.l.slice(2,4)+'-'+p.l.slice(-3,-2):p.l.replace('년 ','년')}</text>\${pts.length>8?'':\`<text x="\${X(i)}" y="\${H-B+28}" text-anchor="middle" font-size="10" fill="#64748b">(\${p.s} 기준)</text>\`}\`; });
+  g+=\`<polyline fill="none" stroke="#34d399" stroke-width="2" points="\${pts.map((p,i)=>X(i)+','+YT(p.t)).join(' ')}"/>\`+pts.map((p,i)=>\`<circle cx="\${X(i)}" cy="\${YT(p.t)}" r="4" fill="#34d399"/><text x="\${X(i)}" y="\${YT(p.t)-7}" text-anchor="middle" font-size="11" fill="#6ee7b7">\${p.t}</text>\`).join('');
+  g+=\`<text x="\${L}" y="\${H-5}" font-size="11" fill="#94a3b8"></text><rect x="\${W-250}" y="\${H-14}" width="9" height="9" fill="#6366f1"/><text x="\${W-238}" y="\${H-6}" font-size="11" fill="#a5b4fc">신규 입학 (왼쪽 축)</text><line x1="\${W-125}" x2="\${W-113}" y1="\${H-9}" y2="\${H-9}" stroke="#34d399" stroke-width="2"/><text x="\${W-109}" y="\${H-6}" font-size="11" fill="#6ee7b7">총 인원 (오른쪽 축)</text>\`;
   el.innerHTML = \`<svg viewBox="0 0 \${W} \${H}" style="width:100%;max-width:none;display:block">\${g}</svg>\`;
 }
 
