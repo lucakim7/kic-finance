@@ -1,5 +1,5 @@
 'use client'
-// build: 20261214-v100-dualaxis
+// build: 20261214-v101-settledchart
 import { useEffect, useRef, useState } from 'react'
 import { Profile, supabase } from '@/lib/supabase'
 import AdminTab from './AdminTab'
@@ -966,16 +966,17 @@ function renderStuChart() {
   const el = document.getElementById('stu-chart'); if (!el) return;
   const v = o => (o && typeof o==='object' && 'val' in o) ? (o.val||0) : (o||0);
   const pts = [];
-  // 2021-1~2026-2: 학생명단(학생인원.xlsx) 기준 [신규 입학, 재학생]
-  const HIST = {2021:[[7,7],[7,12]],2022:[[11,37],[14,36]],2023:[[22,42],[3,35]],2024:[[17,37],[1,34]],2025:[[10,27],[1,27]],2026:[[4,12],[2,12]]};
+  // 2021-1~2025-2: 학생명단(학생명단_1234.xlsx) 기준 [신규 입학, 재학생]. 2026년부터는 학년별 인원 설정 값 사용
+  const HIST = {2021:[[7,7],[7,12]],2022:[[11,23],[14,36]],2023:[[23,43],[4,37]],2024:[[17,38],[1,35]],2025:[[10,27],[1,27]]};
   Object.keys(HIST).forEach(y=>HIST[y].forEach((h,i)=>pts.push({l:y+'년 '+(i+1)+'학기', s:i?'9월':'3월', n:h[0], t:h[1]})));
-  Object.keys(S.yearData).map(Number).concat([S.viewYear]).filter((y,i,a)=>a.indexOf(y)===i && y>=2027).sort((a,b)=>a-b).forEach(y=>{
+  Object.keys(S.yearData).map(Number).concat([S.viewYear]).filter((y,i,a)=>a.indexOf(y)===i && y>=2026).sort((a,b)=>a-b).forEach(y=>{
     const st = y===S.viewYear ? S.students : (S.yearData[y]||{}).students; if (!st) return;
     const all = ['g1_mar','g1_sep','g2_mar','g2_sep','g3_mar','g3_sep'].reduce((a,k)=>a+v(st[k]),0);
     const n1 = v(st.new_mar), n2 = v(st.new_sep);
-    const now = new Date();
-    if (new Date(y,2,1) <= now) pts.push({l:y+'년 1학기', s:'3월', n:n1, t:all-n2});
-    if (new Date(y,8,1) <= now) pts.push({l:y+'년 2학기', s:'9월', n:n2, t:all});
+    // 3월·9월 지남 여부 = 현금흐름표에서 해당 월 결산(확정) 여부 (현재 결산 정보는 2026년만 있음)
+    const sm = y===2026 ? S.settledMonths||{} : {};
+    if (sm[3]) pts.push({l:y+'년 1학기', s:'3월', n:n1, t:all-n2});
+    if (sm[9]) pts.push({l:y+'년 2학기', s:'9월', n:n2, t:all});
   });
   if (!pts.length) { el.innerHTML=''; return; }
   const W=500,H=330,L=34,R=34,T=26,B=52, pw=(W-L-R)/pts.length;
