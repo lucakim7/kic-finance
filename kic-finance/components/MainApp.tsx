@@ -2244,15 +2244,12 @@ window.addEventListener('message', function(e) {
           </button>
         </div>
       )}
-      {activeTab === 'finance' ? (
-        <iframe
-          ref={iframeRef}
-          style={{ flex: 1, border: 'none', width: '100%' }}
-          title="루카 법인 재무관리 시스템"
-        />
-      ) : (
-        <AdminTab profile={profile} onLogout={onLogout} />
-      )}
+      <iframe
+        ref={iframeRef}
+        style={{ flex: 1, border: 'none', width: '100%', display: activeTab === 'finance' ? 'block' : 'none' }}
+        title="루카 법인 재무관리 시스템"
+      />
+      {activeTab === 'admin' && <AdminTab profile={profile} onLogout={onLogout} />}
     </div>
   )
 }
